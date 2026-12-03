@@ -1878,7 +1878,7 @@ button,a,.btn{touch-action:manipulation}
     </form>
     <form class="panel auth-form reset-password-form" id="newPasswordForm" hidden>
       <p class="kicker">Último paso</p><h2 class="h2">Crea una contraseña nueva</h2>
-      <label>Nueva contraseña<input id="newPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="Mínimo 8 caracteres"></label>
+      <label>Nueva contraseña<input id="newPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="Mínimo 8 caracteres"><small class="password-help" id="newPasswordHelp">8 caracteres como mínimo: mayúscula, minúscula, número y símbolo.</small></label>
       <label>Repite la contraseña<input id="newPassword2" type="password" autocomplete="new-password" minlength="8" required placeholder="Confirma la contraseña"></label>
       <button class="btn gold" type="submit">Guardar contraseña</button>
       <p class="auth-feedback" id="newPasswordFeedback" role="status"></p>
@@ -1893,7 +1893,7 @@ button,a,.btn{touch-action:manipulation}
       <label>Nombre público<input id="regName" type="text" autocomplete="name" maxlength="50" required placeholder="Cómo desea aparecer"></label>
       <label>Nombre de usuario<input id="regUsername" type="text" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" required placeholder="Ej.: pepito_23"></label>
       <label>Correo electrónico<input id="regEmail" type="email" autocomplete="email" required placeholder="correo@ejemplo.com"></label>
-      <label>Contraseña<input id="regPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="Mínimo 8 caracteres"></label>
+      <label>Contraseña<input id="regPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="Mínimo 8 caracteres"><small class="password-help" id="regPasswordHelp">Debe tener 8 caracteres como mínimo, una mayúscula, una minúscula, un número y un símbolo.</small></label>
       <label>Repita la contraseña<input id="regPassword2" type="password" autocomplete="new-password" minlength="8" required placeholder="Confirme su contraseña"></label>
       <button class="btn gold" type="submit">Registrarme</button>
       <p class="auth-feedback" id="registerFeedback" role="status">Sus datos se guardarán de forma segura al conectar Supabase.</p>
@@ -3336,6 +3336,22 @@ window.SHADDAI_DICCIONARIO = {"alpha":[{"letter":"A","page":53},{"letter":"B","p
   #live-comunidad .private-live-chat-form .btn{padding:9px 11px}
 }
 
+
+/* ===== Ajustes solicitados: visibilidad y validación de contraseñas ===== */
+.password-field{position:relative;display:block;width:100%}
+.password-field input{width:100%;padding-right:54px!important}
+.password-toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:38px;height:36px;border:1px solid rgba(169,193,210,.22);border-radius:8px;background:#17263a;color:#e0c18a;display:grid;place-items:center;cursor:pointer}
+.password-toggle:hover{background:#20354b;border-color:#c6a76b}
+.password-toggle svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.password-help{display:block;margin-top:6px;color:#a9c1d2;font-size:.82rem;line-height:1.5}
+.password-help.valid{color:#78d6a0}
+.password-help.invalid{color:#ffaaaa}
+.feed-post-media{display:block;width:100%;max-height:520px;object-fit:contain;border-radius:12px;margin-top:12px;background:#050a10}
+.post-status{display:inline-flex;align-items:center;border:1px solid rgba(198,167,107,.35);border-radius:999px;padding:3px 9px;color:#e0c18a;font-size:.75rem;margin-top:8px}
+.admin-queue-media{display:block;width:100%;max-height:340px;object-fit:contain;border-radius:10px;margin:10px 0;background:#050a10}
+.admin-queue-author{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.admin-queue-author img{width:38px;height:38px;border-radius:50%;object-fit:cover}
+
 </style>
 
 <script type="module">
@@ -3376,8 +3392,43 @@ function audio(kind='message') { try { const ctx=new (window.AudioContext||windo
     if(brand){brand.setAttribute('aria-label',logged?(state.role==='admin'?'Inicio de administración':'Inicio de comunidad'):'Ir al inicio');}
   }
 async function loadProfile(){if(!state.user)return;const {data,error}=await supabase.from('profiles').select('*').eq('id',state.user.id).maybeSingle();if(error)console.error('No se pudo leer el perfil; se comprobará el rol de la sesión:',error);state.profile=data||{id:state.user.id,full_name:state.user.user_metadata?.full_name||'Miembro',username:state.user.user_metadata?.username||'',role:'member'};const roleCandidates=[state.profile.role,state.user.app_metadata?.role];state.role=roleCandidates.some(r=>ADMIN_ROLES.includes(String(r||'').trim().toLowerCase()))||state.profile.is_admin===true?'admin':String(state.profile.role||'member').trim().toLowerCase();window.SHADDAI_AUTH.role=state.role;const rawFull=String(state.profile.full_name||'').trim();const full=state.role==='admin'&&(!rawFull||/^(miembro|member)$/i.test(rawFull))?'Administrador':(rawFull||'Miembro');['composerName','adminName'].forEach(id=>say(id,full));['profileName','regName'].forEach(id=>{if($(id)&&id==='profileName')$(id).value=full;});if($('profileUsername'))$('profileUsername').value=state.profile.username||'';if($('profileBio'))$('profileBio').value=state.profile.bio||'';const avatar=state.profile.avatar_url||'logo.jpeg';['profileAvatar','composerAvatar','adminAvatar'].forEach(id=>{if($(id))$(id).src=avatar;});setAuthUI();if(isAdmin())loadAdmin();}
+// Reglas claras y controles para mostrar/ocultar contraseñas.
+function passwordRuleMessage(value){
+ const checks=[
+  [value.length>=8,'Al menos 8 caracteres'],
+  [/[A-Z]/.test(value),'Una letra mayúscula'],
+  [/[a-z]/.test(value),'Una letra minúscula'],
+  [/[0-9]/.test(value),'Un número'],
+  [/[^A-Za-z0-9]/.test(value),'Un símbolo (por ejemplo !, @ o #)']
+ ];
+ return {valid:checks.every(x=>x[0]),message:checks.map(x=>(x[0]?'✓ ':'• ')+x[1]).join(' · ')};
+}
+function bindPasswordGuidance(inputId,helpId){
+ const input=$(inputId),help=$(helpId);if(!input||!help)return;
+ const paint=()=>{const r=passwordRuleMessage(input.value);help.textContent=r.message;help.classList.toggle('valid',r.valid);help.classList.toggle('invalid',!!input.value&&!r.valid);};
+ input.addEventListener('input',paint);paint();
+}
+bindPasswordGuidance('regPassword','regPasswordHelp');
+bindPasswordGuidance('newPassword','newPasswordHelp');
+function installPasswordToggles(){
+ document.querySelectorAll('input[type="password"]').forEach(input=>{
+  if(input.dataset.toggleReady)return;input.dataset.toggleReady='1';
+  const wrap=document.createElement('span');wrap.className='password-field';
+  input.parentNode.insertBefore(wrap,input);wrap.appendChild(input);
+  const btn=document.createElement('button');btn.type='button';btn.className='password-toggle';
+  btn.setAttribute('aria-label','Mostrar contraseña');btn.setAttribute('aria-pressed','false');
+  const eye='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const off='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a16 16 0 0 1-3.1 3.8M6.2 6.2C3.5 8 2 12 2 12s3.5 7 10 7a10 10 0 0 0 4-.8"/></svg>';
+  btn.innerHTML=eye;btn.addEventListener('click',()=>{
+   const show=input.type==='password';input.type=show?'text':'password';
+   btn.innerHTML=show?off:eye;btn.setAttribute('aria-label',show?'Ocultar contraseña':'Mostrar contraseña');btn.setAttribute('aria-pressed',String(show));
+   input.focus();
+  });wrap.appendChild(btn);
+ });
+}
+installPasswordToggles();
 async function refreshSession(){if(!configured){say('loginFeedback','Pendiente de conexión: falta la URL y la clave pública de Supabase.');say('registerFeedback','Pendiente de conexión: falta la URL y la clave pública de Supabase.');return;}const {data:{session}}=await supabase.auth.getSession();state.user=session?.user||null;window.SHADDAI_AUTH.user=state.user;if(state.user){await loadProfile();}else{state.profile=null;state.role='guest';setAuthUI();}}
-if($('loginForm'))$('loginForm').addEventListener('submit',async e=>{e.preventDefault();if(!configured)return feedback('loginFeedback','Primero debemos conectar Supabase.',true);feedback('loginFeedback','Verificando acceso…');const {data,error}=await supabase.auth.signInWithPassword({email:$('loginEmail').value.trim(),password:$('loginPassword').value});if(error)return feedback('loginFeedback',error.message,true);state.user=data.user;window.SHADDAI_AUTH.user=state.user;await loadProfile();feedback('loginFeedback','Sesión iniciada correctamente.');go(state.role==='admin'?'admin':'comunidad');});
+if($('loginForm'))$('loginForm').addEventListener('submit',async e=>{e.preventDefault();if(!configured)return feedback('loginFeedback','Primero debemos conectar Supabase.',true);if(!$('loginEmail').value.trim())return feedback('loginFeedback','Escribe el correo electrónico registrado.',true);if(!$('loginPassword').value)return feedback('loginFeedback','Escribe tu contraseña. Si no la recuerdas, usa «¿Olvidaste tu contraseña?».',true);feedback('loginFeedback','Verificando correo y contraseña…');const {data,error}=await supabase.auth.signInWithPassword({email:$('loginEmail').value.trim(),password:$('loginPassword').value});if(error)return feedback('loginFeedback',/invalid login credentials/i.test(error.message)?'El correo o la contraseña no son correctos. Verifica los datos o recupera tu contraseña.':error.message,true);state.user=data.user;window.SHADDAI_AUTH.user=state.user;await loadProfile();feedback('loginFeedback','Sesión iniciada correctamente.');go(state.role==='admin'?'admin':'comunidad');});
 
 const forgotForms=['loginForm','forgotEmailForm','forgotOtpForm','newPasswordForm'];
 let recoveryEmail='',recoveryVerified=false;
@@ -3389,14 +3440,14 @@ if($('forgotEmailForm'))$('forgotEmailForm').addEventListener('submit',async e=>
 if($('forgotOtpCode'))$('forgotOtpCode').addEventListener('input',e=>e.target.value=e.target.value.replace(/\D/g,'').slice(0,6));
 if($('forgotOtpForm'))$('forgotOtpForm').addEventListener('submit',async e=>{e.preventDefault();const token=$('forgotOtpCode').value.trim();if(!/^\d{6}$/.test(token))return feedback('forgotOtpFeedback','Introduce los 6 dígitos del correo.',true);feedback('forgotOtpFeedback','Comprobando código…');const {data,error}=await supabase.auth.verifyOtp({email:recoveryEmail,token,type:'recovery'});if(error){recoveryVerified=false;return feedback('forgotOtpFeedback','Código incorrecto o vencido. Comprueba el código y vuelve a intentarlo.',true);}recoveryVerified=true;feedback('newPasswordFeedback','Código verificado. Ya puedes crear tu contraseña.');showRecoveryStep('newPasswordForm');});
 if($('resendForgotOtp'))$('resendForgotOtp').addEventListener('click',async()=>{if(!recoveryEmail)return;feedback('forgotOtpFeedback','Enviando un nuevo código…');const {error}=await supabase.auth.resetPasswordForEmail(recoveryEmail);if(error)return feedback('forgotOtpFeedback',error.message,true);$('forgotOtpCode').value='';feedback('forgotOtpFeedback','Enviamos un código nuevo. El anterior deja de ser válido.');});
-if($('newPasswordForm'))$('newPasswordForm').addEventListener('submit',async e=>{e.preventDefault();if(!recoveryVerified)return feedback('newPasswordFeedback','Primero debes verificar el código.',true);const a=$('newPassword').value,b=$('newPassword2').value;if(a.length<8)return feedback('newPasswordFeedback','La contraseña debe tener al menos 8 caracteres.',true);if(a!==b)return feedback('newPasswordFeedback','Las contraseñas no coinciden.',true);feedback('newPasswordFeedback','Actualizando contraseña…');const {error}=await supabase.auth.updateUser({password:a});if(error)return feedback('newPasswordFeedback',error.message,true);recoveryVerified=false;await supabase.auth.signOut();showRecoveryStep('loginForm');$('loginPassword').value='';feedback('loginFeedback','Contraseña actualizada. Inicia sesión con tu nueva contraseña.');});
+if($('newPasswordForm'))$('newPasswordForm').addEventListener('submit',async e=>{e.preventDefault();if(!recoveryVerified)return feedback('newPasswordFeedback','Primero debes verificar el código.',true);const a=$('newPassword').value,b=$('newPassword2').value;const passRule=passwordRuleMessage(a);if(!passRule.valid)return feedback('newPasswordFeedback','La contraseña no cumple los requisitos: '+passRule.message,true);if(a!==b)return feedback('newPasswordFeedback','Las contraseñas no coinciden.',true);feedback('newPasswordFeedback','Actualizando contraseña…');const {error}=await supabase.auth.updateUser({password:a});if(error)return feedback('newPasswordFeedback',error.message,true);recoveryVerified=false;await supabase.auth.signOut();showRecoveryStep('loginForm');$('loginPassword').value='';feedback('loginFeedback','Contraseña actualizada. Inicia sesión con tu nueva contraseña.');});
 
 let otpPendingEmail='',otpExpiresAt=0,otpResendAt=0,otpTicker=null;
 function otpFormat(ms){const seconds=Math.max(0,Math.ceil(ms/1000));return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');}
 function otpStartClock(){clearInterval(otpTicker);const paint=()=>{const now=Date.now(),left=otpExpiresAt-now,resendLeft=otpResendAt-now;const label=$('otpCountdown');if(label)label.textContent=left>0?'Código válido por '+otpFormat(left):'Código vencido. Solicita uno nuevo.';const resend=$('resendEmailOtp');if(resend){resend.disabled=resendLeft>0;resend.textContent=resendLeft>0?'Reenviar código ('+otpFormat(resendLeft)+')':'Reenviar código';}if(left<=0&&resendLeft<=0)clearInterval(otpTicker);};paint();otpTicker=setInterval(paint,1000);}
 function showOtpForm(email){otpPendingEmail=email;otpExpiresAt=Date.now()+180000;otpResendAt=Date.now()+60000;$('registerForm').hidden=true;$('emailVerificationForm').hidden=false;say('otpEmailLabel',email);$('emailOtpCode').value='';feedback('otpFeedback','Revisa tu bandeja de entrada y la carpeta de spam.');otpStartClock();setTimeout(()=>$('emailOtpCode')?.focus(),80);}
 function returnToRegister(){clearInterval(otpTicker);$('emailVerificationForm').hidden=true;$('registerForm').hidden=false;otpPendingEmail='';$('emailOtpCode').value='';}
-if($('registerForm'))$('registerForm').addEventListener('submit',async e=>{e.preventDefault();if(!configured)return feedback('registerFeedback','Primero debemos conectar Supabase.',true);const pass=$('regPassword').value;if(pass!==$('regPassword2').value)return feedback('registerFeedback','Las contraseñas no coinciden.',true);const username=$('regUsername').value.trim().toLowerCase();if(!/^[a-z0-9_]{3,24}$/.test(username))return feedback('registerFeedback','Use 3–24 caracteres: letras, números o guion bajo.',true);const email=$('regEmail').value.trim().toLowerCase();feedback('registerFeedback','Creando su cuenta y enviando el código…');const {data,error}=await supabase.auth.signUp({email,password:pass,options:{data:{full_name:$('regName').value.trim(),username}}});if(error)return feedback('registerFeedback',error.message,true);if(data.session){await supabase.auth.signOut();return feedback('registerFeedback','La confirmación por correo está desactivada en Supabase. Activa Confirm email para exigir el código de verificación.');}showOtpForm(email);});
+if($('registerForm'))$('registerForm').addEventListener('submit',async e=>{e.preventDefault();if(!configured)return feedback('registerFeedback','Primero debemos conectar Supabase.',true);const pass=$('regPassword').value;const passRule=passwordRuleMessage(pass);if(!passRule.valid)return feedback('registerFeedback','La contraseña no cumple los requisitos: '+passRule.message,true);if(pass!==$('regPassword2').value)return feedback('registerFeedback','Las contraseñas no coinciden.',true);const username=$('regUsername').value.trim().toLowerCase();if(!/^[a-z0-9_]{3,24}$/.test(username))return feedback('registerFeedback','Use 3–24 caracteres: letras, números o guion bajo.',true);const email=$('regEmail').value.trim().toLowerCase();feedback('registerFeedback','Creando su cuenta y enviando el código…');const {data,error}=await supabase.auth.signUp({email,password:pass,options:{data:{full_name:$('regName').value.trim(),username}}});if(error)return feedback('registerFeedback',error.message,true);if(data.session){await supabase.auth.signOut();return feedback('registerFeedback','La confirmación por correo está desactivada en Supabase. Activa Confirm email para exigir el código de verificación.');}showOtpForm(email);});
 if($('emailOtpCode'))$('emailOtpCode').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,6);});
 if($('emailVerificationForm'))$('emailVerificationForm').addEventListener('submit',async e=>{e.preventDefault();if(!configured||!otpPendingEmail)return;if(Date.now()>otpExpiresAt)return feedback('otpFeedback','El código venció. Solicita uno nuevo para continuar.',true);const token=$('emailOtpCode').value.trim();if(!/^\d{6}$/.test(token))return feedback('otpFeedback','Escribe los 6 dígitos que recibiste por correo.',true);feedback('otpFeedback','Verificando código…');const {data,error}=await supabase.auth.verifyOtp({email:otpPendingEmail,token,type:'signup'});if(error)return feedback('otpFeedback',/expired|invalid|otp/i.test(error.message)?'El código es incorrecto o ya venció. Solicita uno nuevo.':error.message,true);clearInterval(otpTicker);state.user=data.user;window.SHADDAI_AUTH.user=state.user;await loadProfile();feedback('otpFeedback','Correo verificado correctamente.');$('emailVerificationForm').hidden=true;go(state.role==='admin'?'admin':'comunidad');});
 if($('resendEmailOtp'))$('resendEmailOtp').addEventListener('click',async()=>{if(!otpPendingEmail||Date.now()<otpResendAt)return;feedback('otpFeedback','Solicitando un código nuevo…');const {error}=await supabase.auth.resend({type:'signup',email:otpPendingEmail});if(error)return feedback('otpFeedback',error.message,true);otpExpiresAt=Date.now()+180000;otpResendAt=Date.now()+60000;$('emailOtpCode').value='';feedback('otpFeedback','Enviamos un código nuevo. El código anterior deja de ser válido.');otpStartClock();});
@@ -3420,9 +3471,71 @@ if($('logoutBtn'))$('logoutBtn').addEventListener('click',async()=>{
 if($('profileForm'))$('profileForm').addEventListener('submit',async e=>{e.preventDefault();if(!configured||!state.user)return;const patch={full_name:$('profileName').value.trim(),bio:$('profileBio').value.trim()};const {error}=await supabase.from('profiles').update(patch).eq('id',state.user.id);feedback('profileFeedback',error?error.message:'Perfil actualizado.',!!error);if(!error)await loadProfile();});
 if($('avatarUpload'))$('avatarUpload').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file||!configured||!state.user)return;if(!file.type.startsWith('image/'))return feedback('profileFeedback','Seleccione una imagen válida.',true);if(file.size>5*1024*1024)return feedback('profileFeedback','La foto debe pesar menos de 5 MB.',true);const path=`${state.user.id}/${Date.now()}-${file.name.replace(/[^a-z0-9._-]/gi,'_')}`;const {error:upErr}=await supabase.storage.from('avatars').upload(path,file,{upsert:true});if(upErr)return feedback('profileFeedback',upErr.message,true);const {data}=supabase.storage.from('avatars').getPublicUrl(path);const {error}=await supabase.from('profiles').update({avatar_url:data.publicUrl}).eq('id',state.user.id);feedback('profileFeedback',error?error.message:'Foto actualizada.',!!error);if(!error)await loadProfile();});
 if($('postMedia'))$('postMedia').addEventListener('change',e=>say('postFileName',e.target.files?.[0]?.name||'No se ha seleccionado archivo'));
-async function createPost(e){e.preventDefault();if(!configured||!state.user)return needConfig();const body=$('postText').value.trim(),file=$('postMedia').files?.[0];if(!body&&!file)return feedback('postFeedback','Escriba algo o seleccione una foto/video.',true);let media_path=null,media_type=null;if(file){if(file.size>100*1024*1024)return feedback('postFeedback','El archivo supera el límite de 100 MB.',true);media_type=file.type.startsWith('video/')?'video':'image';const path=`${state.user.id}/${Date.now()}-${file.name.replace(/[^a-z0-9._-]/gi,'_')}`;const {error}=await supabase.storage.from('community-media').upload(path,file);if(error)return feedback('postFeedback',error.message,true);media_path=path;}feedback('postFeedback','Enviando a revisión de seguridad…');let moderation='pending';try{const {data,error}=await supabase.functions.invoke('moderate-community',{body:{text:body,media_path,media_type,author_id:state.user.id}});if(error)throw error;if(data?.blocked)return feedback('postFeedback','El contenido no cumple las normas y no se puede publicar.',true);moderation=data?.approved?'approved':'pending';}catch(err){console.warn('Moderación no disponible; la publicación queda retenida.',err);}const status=state.role==='admin'&&moderation==='approved'?'approved':'pending';const {error}=await supabase.from('community_posts').insert({author_id:state.user.id,body,media_path,media_type,status});if(error)return feedback('postFeedback',error.message,true);$('postText').value='';$('postMedia').value='';say('postFileName','No se ha seleccionado archivo');feedback('postFeedback',status==='approved'?'Publicación publicada.':'Enviada; aparecerá cuando se apruebe.');await loadFeed();}
+async function createPost(e){
+ e.preventDefault();
+ if(!configured||!state.user)return needConfig();
+ const body=$('postText').value.trim(),file=$('postMedia').files?.[0];
+ if(!body&&!file)return feedback('postFeedback','Escriba un comentario o seleccione una foto/video.',true);
+ let media_path=null,media_type=null;
+ if(file){
+  if(!/^(image|video)\//i.test(file.type))return feedback('postFeedback','El archivo debe ser una imagen o un video válido.',true);
+  if(file.size>100*1024*1024)return feedback('postFeedback','El archivo supera el límite de 100 MB.',true);
+  media_type=file.type.startsWith('video/')?'video':'image';
+  const safeName=file.name.replace(/[^a-z0-9._-]/gi,'_');
+  const path=`${state.user.id}/${Date.now()}-${safeName}`;
+  feedback('postFeedback','Subiendo archivo multimedia…');
+  const {error:uploadError}=await supabase.storage.from('community-media').upload(path,file,{upsert:false,contentType:file.type});
+  if(uploadError)return feedback('postFeedback','No se pudo subir la foto/video: '+uploadError.message+'. Revisa el bucket community-media y sus políticas de Storage.',true);
+  media_path=path;
+ }
+ // Los miembros quedan pendientes de revisión; administración publica directamente.
+ const status=isAdmin()?'approved':'pending';
+ feedback('postFeedback','Guardando publicación…');
+ const {error:insertError}=await supabase.from('community_posts')
+  .insert({author_id:state.user.id,body,media_path,media_type,status})
+  .select('id').single();
+ if(insertError){
+  console.error('Error al guardar publicación:',insertError);
+  return feedback('postFeedback','No se pudo guardar la publicación: '+insertError.message+'. Revisa las políticas RLS de community_posts.',true);
+ }
+ $('postText').value='';$('postMedia').value='';
+ say('postFileName','No se ha seleccionado archivo');
+ feedback('postFeedback',status==='approved'?'¡Publicación publicada correctamente!':'¡Publicación enviada! Quedará pendiente hasta que el administrador la apruebe.');
+ await loadFeed();
+ if(isAdmin())await loadAdmin();
+}
 if($('postForm'))$('postForm').addEventListener('submit',createPost);
-async function loadFeed(){if(!configured||!state.user)return;const {data,error}=await supabase.from('community_posts').select('id,body,media_path,media_type,created_at,author_id,profiles(full_name,username,avatar_url)').eq('status','approved').order('created_at',{ascending:false}).limit(50);if(error){$('communityFeed').innerHTML=`<div class="panel empty-state">${esc(error.message)}</div>`;return;}const cards=await Promise.all((data||[]).map(async p=>{let media='';if(p.media_path){const {data:u}=await supabase.storage.from('community-media').createSignedUrl(p.media_path,3600);const mediaUrl=u?.signedUrl||'';media=p.media_type==='video'?`<video controls playsinline src="${esc(mediaUrl)}"></video>`:`<img loading="lazy" src="${esc(mediaUrl)}" alt="Imagen compartida">`;}return `<article class="panel feed-post"><div class="composer-user"><img src="${esc(p.profiles?.avatar_url||'logo.jpeg')}" alt=""><div><b>${esc(p.profiles?.full_name||p.profiles?.username||'Miembro')}</b><small>${new Date(p.created_at).toLocaleString()}</small></div></div><p>${esc(p.body||'')}</p>${media}</article>`;}));$('communityFeed').innerHTML=cards.join('')||'<div class="panel empty-state">Todavía no hay publicaciones aprobadas.</div>';}
+
+async function mediaMarkup(p,admin=false){
+ if(!p.media_path)return '';
+ const {data:u,error}=await supabase.storage.from('community-media').createSignedUrl(p.media_path,3600);
+ if(error||!u?.signedUrl){
+  console.warn('No se pudo generar URL del archivo de la publicación:',error);
+  return '<p class="muted">No se pudo cargar el archivo multimedia. Revisa el acceso al bucket community-media.</p>';
+ }
+ const url=esc(u.signedUrl);
+ return p.media_type==='video'
+  ?`<video class="${admin?'admin-queue-media':'feed-post-media'}" controls playsinline preload="metadata" src="${url}"></video>`
+  :`<img class="${admin?'admin-queue-media':'feed-post-media'}" loading="lazy" src="${url}" alt="Imagen compartida">`;
+}
+async function loadFeed(){
+ if(!configured||!state.user)return;
+ let query=supabase.from('community_posts')
+  .select('id,body,media_path,media_type,created_at,author_id,status,profiles(full_name,username,avatar_url)')
+  .eq('status','approved').order('created_at',{ascending:false}).limit(50);
+ // Administración también consulta sus publicaciones pendientes.
+ if(isAdmin())query=supabase.from('community_posts')
+  .select('id,body,media_path,media_type,created_at,author_id,status,profiles(full_name,username,avatar_url)')
+  .or(`status.eq.approved,author_id.eq.${state.user.id}`).order('created_at',{ascending:false}).limit(50);
+ const {data,error}=await query;
+ if(error){$('communityFeed').innerHTML=`<div class="panel empty-state">No se pudieron cargar las publicaciones: ${esc(error.message)}. Revisa las políticas SELECT de community_posts.</div>`;return;}
+ const cards=await Promise.all((data||[]).map(async p=>{
+  const media=await mediaMarkup(p);
+  const pending=p.status==='pending'?'<span class="post-status">Pendiente de revisión · Solo visible para administración y autor</span>':'';
+  return `<article class="panel feed-post"><div class="composer-user"><img src="${esc(p.profiles?.avatar_url||'logo.jpeg')}" alt=""><div><b>${esc(p.profiles?.full_name||p.profiles?.username||'Miembro')}</b><small>${new Date(p.created_at).toLocaleString()}</small></div></div><p>${esc(p.body||'')}</p>${media}${pending}</article>`;
+ }));
+ $('communityFeed').innerHTML=cards.join('')||'<div class="panel empty-state">Todavía no hay publicaciones aprobadas.</div>';
+}
 if($('refreshFeed'))$('refreshFeed').addEventListener('click',loadFeed);
 async function loadMembers(){if(!configured||!state.user)return;const q=$('memberSearch')?.value?.trim()||$('adminUserSearch')?.value?.trim()||'';let query=supabase.from('profiles').select('id,full_name,username,avatar_url,role').neq('id',state.user.id).limit(50);if(q)query=query.or(`full_name.ilike.%${q}%,username.ilike.%${q}%`);const {data,error}=await query;if(error)return;const [{data:mine},{data:theirs}]=await Promise.all([supabase.from('follows').select('following_id').eq('follower_id',state.user.id),supabase.from('follows').select('follower_id').eq('following_id',state.user.id)]);const following=new Set((mine||[]).map(x=>x.following_id));const followers=new Set((theirs||[]).map(x=>x.follower_id));const html=(data||[]).map(u=>`<div class="member-row"><img src="${esc(u.avatar_url||'logo.jpeg')}" alt=""><div class="member-info"><b>${esc(u.full_name||u.username)}</b><small>@${esc(u.username||'miembro')}${u.role==='admin'?' · Administración':''}</small></div><button class="tool" data-open-dm="${u.id}" data-name="${esc(u.full_name||u.username)}">Chat</button>${state.role==='admin'?`<div class="admin-member-actions"><button class="tool" data-admin-block-chat="${u.id}" data-blocked="false">Bloquear chat</button><button class="tool" data-admin-delete-member="${u.id}">Eliminar miembro</button></div>`:`<button class="tool follow-btn" data-follow="${u.id}">${following.has(u.id)?'Siguiendo':'Seguir'}</button>`}</div>`).join('')||'<p class="muted">No se encontraron miembros.</p>';['memberList','adminMemberList'].forEach(id=>{if($(id))$(id).innerHTML=html;});const {count}=await supabase.from('profiles').select('*',{count:'exact',head:true});say('communityMemberCount',count??'—');}
 async function toggleFollow(target,btn){if(!configured||!state.user)return;if(btn.textContent==='Siguiendo'){const {error}=await supabase.from('follows').delete().eq('follower_id',state.user.id).eq('following_id',target);if(error)return alert(error.message);btn.textContent='Seguir';}else{const {error}=await supabase.from('follows').insert({follower_id:state.user.id,following_id:target});if(error)return alert(error.message);btn.textContent='Siguiendo';}}
@@ -3501,7 +3614,29 @@ async function searchChatUsers(){
 if($('chatUserSearch'))$('chatUserSearch').addEventListener('input',()=>{clearTimeout(chatSearchTimer);chatSearchTimer=setTimeout(searchChatUsers,260);});
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-open-dm]');if(b)openDM(b.dataset.openDm,b.dataset.name);});
-async function loadAdmin(){if(state.role!=='admin'||!configured)return;const [{count:users},{count:pending},{count:posts}]=await Promise.all([supabase.from('profiles').select('*',{count:'exact',head:true}),supabase.from('community_posts').select('*',{count:'exact',head:true}).eq('status','pending'),supabase.from('community_posts').select('*',{count:'exact',head:true}).eq('status','approved')]);say('adminUsers',users??0);say('adminPending',pending??0);say('adminPosts',posts??0);const {data}=await supabase.from('community_posts').select('id,body,media_path,media_type,author_id,created_at').eq('status','pending').order('created_at');$('adminModerationQueue').innerHTML=(data||[]).map(p=>`<article class="panel"><p>${esc(p.body||'[Contenido multimedia]')}</p><small>${new Date(p.created_at).toLocaleString()}</small><div class="admin-live-actions"><button class="btn gold sm" data-moderate="${p.id}" data-status="approved">Aprobar</button><button class="btn ghost sm" data-moderate="${p.id}" data-status="rejected">Rechazar</button></div></article>`).join('')||'<p class="muted">No hay publicaciones pendientes.</p>';await loadMembers();}
+async function loadAdmin(){
+ if(!isAdmin()||!configured)return;
+ const [{count:users},{count:pending},{count:posts}]=await Promise.all([
+  supabase.from('profiles').select('*',{count:'exact',head:true}),
+  supabase.from('community_posts').select('*',{count:'exact',head:true}).eq('status','pending'),
+  supabase.from('community_posts').select('*',{count:'exact',head:true}).eq('status','approved')
+ ]);
+ say('adminUsers',users??0);say('adminPending',pending??0);say('adminPosts',posts??0);
+ const {data,error}=await supabase.from('community_posts')
+  .select('id,body,media_path,media_type,author_id,created_at,profiles(full_name,username,avatar_url)')
+  .eq('status','pending').order('created_at',{ascending:true});
+ if(error){
+  $('adminModerationQueue').innerHTML=`<p class="muted">No se pudo cargar la cola de revisión: ${esc(error.message)}. Revisa la política SELECT para administradores.</p>`;
+ }else{
+  const queue=await Promise.all((data||[]).map(async p=>{
+   const media=await mediaMarkup(p,true);
+   const author=p.profiles?.full_name||p.profiles?.username||'Miembro';
+   return `<article class="panel"><div class="admin-queue-author"><img src="${esc(p.profiles?.avatar_url||'logo.jpeg')}" alt=""><div><b>${esc(author)}</b><br><small>${new Date(p.created_at).toLocaleString()}</small></div></div><p>${esc(p.body||'')}</p>${media}<div class="admin-live-actions"><button class="btn gold sm" data-moderate="${p.id}" data-status="approved">Aprobar</button><button class="btn ghost sm" data-moderate="${p.id}" data-status="rejected">Rechazar</button></div></article>`;
+  }));
+  $('adminModerationQueue').innerHTML=queue.join('')||'<p class="muted">No hay publicaciones pendientes.</p>';
+ }
+ await loadMembers();
+}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-moderate]');if(!b||!configured||state.role!=='admin')return;const {error}=await supabase.from('community_posts').update({status:b.dataset.status,reviewed_by:state.user.id}).eq('id',b.dataset.moderate);if(error)alert(error.message);else{await loadAdmin();await loadFeed();}});
 
 document.addEventListener('click',async e=>{
