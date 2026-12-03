@@ -3518,21 +3518,30 @@ async function mediaMarkup(p,admin=false){
   ?`<video class="${admin?'admin-queue-media':'feed-post-media'}" controls playsinline preload="metadata" src="${url}"></video>`
   :`<img class="${admin?'admin-queue-media':'feed-post-media'}" loading="lazy" src="${url}" alt="Imagen compartida">`;
 }
+async function getPostAuthors(posts){
+ const ids=[...new Set((posts||[]).map(p=>p.author_id).filter(Boolean))];
+ if(!ids.length)return new Map();
+ const {data,error}=await supabase.from('profiles').select('id,full_name,username,avatar_url').in('id',ids);
+ if(error){console.warn('No se pudieron cargar los perfiles de las publicaciones:',error);return new Map();}
+ return new Map((data||[]).map(profile=>[profile.id,profile]));
+}
 async function loadFeed(){
  if(!configured||!state.user)return;
  let query=supabase.from('community_posts')
-  .select('id,body,media_path,media_type,created_at,author_id,status,profiles(full_name,username,avatar_url)')
+  .select('id,body,media_path,media_type,created_at,author_id,status')
   .eq('status','approved').order('created_at',{ascending:false}).limit(50);
  // Administración también consulta sus publicaciones pendientes.
  if(isAdmin())query=supabase.from('community_posts')
-  .select('id,body,media_path,media_type,created_at,author_id,status,profiles(full_name,username,avatar_url)')
+  .select('id,body,media_path,media_type,created_at,author_id,status')
   .or(`status.eq.approved,author_id.eq.${state.user.id}`).order('created_at',{ascending:false}).limit(50);
  const {data,error}=await query;
  if(error){$('communityFeed').innerHTML=`<div class="panel empty-state">No se pudieron cargar las publicaciones: ${esc(error.message)}. Revisa las políticas SELECT de community_posts.</div>`;return;}
+ const authors=await getPostAuthors(data||[]);
  const cards=await Promise.all((data||[]).map(async p=>{
   const media=await mediaMarkup(p);
+  const author=authors.get(p.author_id)||{};
   const pending=p.status==='pending'?'<span class="post-status">Pendiente de revisión · Solo visible para administración y autor</span>':'';
-  return `<article class="panel feed-post"><div class="composer-user"><img src="${esc(p.profiles?.avatar_url||'logo.jpeg')}" alt=""><div><b>${esc(p.profiles?.full_name||p.profiles?.username||'Miembro')}</b><small>${new Date(p.created_at).toLocaleString()}</small></div></div><p>${esc(p.body||'')}</p>${media}${pending}</article>`;
+  return `<article class="panel feed-post"><div class="composer-user"><img src="${esc(author.avatar_url||'logo.jpeg')}" alt=""><div><b>${esc(author.full_name||author.username||'Miembro')}</b><small>${new Date(p.created_at).toLocaleString()}</small></div></div><p>${esc(p.body||'')}</p>${media}${pending}</article>`;
  }));
  $('communityFeed').innerHTML=cards.join('')||'<div class="panel empty-state">Todavía no hay publicaciones aprobadas.</div>';
 }
@@ -3623,15 +3632,17 @@ async function loadAdmin(){
  ]);
  say('adminUsers',users??0);say('adminPending',pending??0);say('adminPosts',posts??0);
  const {data,error}=await supabase.from('community_posts')
-  .select('id,body,media_path,media_type,author_id,created_at,profiles(full_name,username,avatar_url)')
+  .select('id,body,media_path,media_type,author_id,created_at')
   .eq('status','pending').order('created_at',{ascending:true});
  if(error){
-  $('adminModerationQueue').innerHTML=`<p class="muted">No se pudo cargar la cola de revisión: ${esc(error.message)}. Revisa la política SELECT para administradores.</p>`;
+  $('adminModerationQueue').innerHTML=`<p class="muted">No se pudo cargar la cola de revisión: ${esc(error.message)}. Revisa la política SELECT para administradores en community_posts.</p>`;
  }else{
+  const authors=await getPostAuthors(data||[]);
   const queue=await Promise.all((data||[]).map(async p=>{
    const media=await mediaMarkup(p,true);
-   const author=p.profiles?.full_name||p.profiles?.username||'Miembro';
-   return `<article class="panel"><div class="admin-queue-author"><img src="${esc(p.profiles?.avatar_url||'logo.jpeg')}" alt=""><div><b>${esc(author)}</b><br><small>${new Date(p.created_at).toLocaleString()}</small></div></div><p>${esc(p.body||'')}</p>${media}<div class="admin-live-actions"><button class="btn gold sm" data-moderate="${p.id}" data-status="approved">Aprobar</button><button class="btn ghost sm" data-moderate="${p.id}" data-status="rejected">Rechazar</button></div></article>`;
+   const profile=authors.get(p.author_id)||{};
+   const author=profile.full_name||profile.username||'Miembro';
+   return `<article class="panel"><div class="admin-queue-author"><img src="${esc(profile.avatar_url||'logo.jpeg')}" alt=""><div><b>${esc(author)}</b><br><small>${new Date(p.created_at).toLocaleString()}</small></div></div><p>${esc(p.body||'')}</p>${media}<div class="admin-live-actions"><button class="btn gold sm" data-moderate="${p.id}" data-status="approved">Aprobar</button><button class="btn ghost sm" data-moderate="${p.id}" data-status="rejected">Rechazar</button></div></article>`;
   }));
   $('adminModerationQueue').innerHTML=queue.join('')||'<p class="muted">No hay publicaciones pendientes.</p>';
  }
