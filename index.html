@@ -1210,6 +1210,11 @@ button,a,.btn{touch-action:manipulation}
 @media(max-width:560px){.admin-live-room-controls{padding:15px}.live-control-group{grid-template-columns:repeat(2,minmax(0,1fr))}.live-control-btn{min-height:66px}.live-start-cta{width:100%;justify-content:center}.live-participants-heading{display:grid}}
 
 </style>
+
+<style id="dm-profile-receipts-fix">
+.dm-contact{display:flex;align-items:center;gap:12px;min-width:0}.dm-contact img{width:46px;height:46px;flex:0 0 46px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);background:#172b40}.dm-contact>div{display:grid;min-width:0}.dm-contact b{font-weight:800;line-height:1.25}.dm-contact small{font-size:.75rem;margin-top:3px}.conversation-item{width:100%;text-align:left;background:transparent;border:0;cursor:pointer}.conversation-item img{width:42px;height:42px;flex:0 0 42px;border-radius:50%;object-fit:cover;border:1px solid var(--line);background:#172b40}.conversation-item .member-info{display:grid;text-align:left;min-width:0}.conversation-item.active,.conversation-item:hover{background:rgba(190,157,91,.12);border-radius:12px}.conversation-item small{font-size:.72rem;color:var(--muted)}.chat-search-user img{width:42px;height:42px;flex:0 0 42px;border-radius:50%;object-fit:cover}.receipt{font-size:.8rem;letter-spacing:-2px}.receipt.blue{color:#46a9ff}
+@media(max-width:850px){.dm-contact img{width:40px;height:40px;flex-basis:40px}.direct-chat-head{align-items:center}}
+</style>
 </head>
 <body data-view="inicio">
 <a class="skip" href="#main">Saltar al contenido</a>
@@ -1926,7 +1931,7 @@ button,a,.btn{touch-action:manipulation}
 </section>
 
 <section id="mensajes" class="view private-view">
-  <div class="messages-page"><div class="messages-heading"><p class="kicker">Conversaciones privadas</p><h1 class="title-gold">Mensajes</h1><p class="muted">El chat entre miembros se habilita cuando ambos se siguen. La administración puede conversar con cualquier miembro.</p></div><div class="messages-layout panel"><aside class="conversation-list"><h2 class="h2">Conversaciones</h2><label class="chat-user-search-label" for="chatUserSearch">Buscar personas</label><input id="chatUserSearch" type="search" placeholder="Escribe un nombre o usuario…" autocomplete="off"><div id="chatSearchResults" class="chat-search-results" aria-live="polite"></div><div id="conversationList"><p class="muted">Sus conversaciones aparecerán aquí.</p></div></aside><section class="direct-chat"><div class="direct-chat-head"><b id="directChatName">Seleccione una conversación</b><span id="directChatPresence" class="muted"></span></div><div id="directMessages" class="direct-messages"><p class="empty-state">Elija a una persona para comenzar.</p></div><div id="typingIndicator" class="typing-indicator" aria-live="polite"></div><form id="directMessageForm" class="direct-message-form"><input id="directMessageInput" maxlength="4000" placeholder="Escriba un mensaje…" autocomplete="off" disabled><button class="btn gold" type="submit" disabled>Enviar</button></form><p class="receipt-legend"><span>✓</span> Enviado/entregado <span>✓✓</span> En línea, sin leer <span class="blue">✓✓</span> Visto</p></section></div></div>
+  <div class="messages-page"><div class="messages-heading"><p class="kicker">Conversaciones privadas</p><h1 class="title-gold">Mensajes</h1><p class="muted">El chat entre miembros se habilita cuando ambos se siguen. La administración puede conversar con cualquier miembro.</p></div><div class="messages-layout panel"><aside class="conversation-list"><h2 class="h2">Conversaciones</h2><label class="chat-user-search-label" for="chatUserSearch">Buscar personas</label><input id="chatUserSearch" type="search" placeholder="Escribe un nombre o usuario…" autocomplete="off"><div id="chatSearchResults" class="chat-search-results" aria-live="polite"></div><div id="conversationList"><p class="muted">Sus conversaciones aparecerán aquí.</p></div></aside><section class="direct-chat"><div class="direct-chat-head"><div class="dm-contact"><img id="directChatAvatar" src="logo.jpeg" alt="Foto del contacto"><div><b id="directChatName">Seleccione una conversación</b><small id="directChatUsername" class="muted"></small></div></div><span id="directChatPresence" class="muted"></span></div><div id="directMessages" class="direct-messages"><p class="empty-state">Elija a una persona para comenzar.</p></div><div id="typingIndicator" class="typing-indicator" aria-live="polite"></div><form id="directMessageForm" class="direct-message-form"><input id="directMessageInput" maxlength="4000" placeholder="Escriba un mensaje…" autocomplete="off" disabled><button class="btn gold" type="submit" disabled>Enviar</button></form><p class="receipt-legend"><span>✓</span> Enviado <span>✓✓</span> Entregado <span class="blue">✓✓</span> Visto</p></section></div></div>
 </section>
 
 <section id="admin" class="view private-view admin-view" data-admin-only hidden>
@@ -3424,12 +3429,65 @@ async function toggleFollow(target,btn){if(!configured||!state.user)return;if(bt
 document.addEventListener('click',e=>{const b=e.target.closest('[data-follow]');if(b)toggleFollow(b.dataset.follow,b);});
 if($('memberSearch'))$('memberSearch').addEventListener('input',()=>loadMembers());if($('adminUserSearch'))$('adminUserSearch').addEventListener('input',()=>loadMembers());
 async function canChat(other){return !!state.user&&!!other&&other!==state.user.id;}
-async function openDM(otherId,otherName){if(!configured||!state.user)return;const ok=await canChat(otherId);if(!ok)return;const one=[state.user.id,otherId].sort()[0],two=[state.user.id,otherId].sort()[1];let {data:conv,error}=await supabase.from('direct_conversations').select('*').eq('user_one',one).eq('user_two',two).maybeSingle();if(error)return alert(error.message);if(!conv){const r=await supabase.from('direct_conversations').insert({user_one:one,user_two:two}).select().single();conv=r.data;error=r.error;}if(error)return alert(error.message);state.activeConversation=conv.id;state.otherUser=otherId;say('directChatName',otherName||'Conversación');$('directMessageInput').disabled=false;$('directMessageForm').querySelector('button').disabled=false;go('mensajes');await loadDM();subscribeDM();}
-async function loadDM(){if(!state.activeConversation)return;const {data,error}=await supabase.from('direct_messages').select('*').eq('conversation_id',state.activeConversation).order('created_at');if(error)return;const el=$('directMessages');el.innerHTML=(data||[]).map(m=>{const mine=m.sender_id===state.user.id;const online=state.otherUser&&state.onlineUsers.has(state.otherUser);const ticks=m.read_at?'<span class="receipt blue">✓✓</span>':(m.delivered_at&&online)?'<span class="receipt">✓✓</span>':'<span class="receipt">✓</span>';return `<div class="dm-bubble ${mine?'mine':''}">${esc(m.body)}<small>${new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})} ${mine?ticks:''}</small></div>`;}).join('')||'<p class="empty-state">Salude para iniciar la conversación.</p>';el.scrollTop=el.scrollHeight;await supabase.from('direct_messages').update({delivered_at:new Date().toISOString()}).eq('conversation_id',state.activeConversation).neq('sender_id',state.user.id).is('delivered_at',null);await supabase.from('direct_messages').update({read_at:new Date().toISOString()}).eq('conversation_id',state.activeConversation).neq('sender_id',state.user.id).is('read_at',null);}
+async function openDM(otherId,otherName){
+ if(!configured||!state.user||!otherId)return;
+ const ok=await canChat(otherId);if(!ok)return;
+ const {data:contact,error:profileError}=await supabase.from('profiles').select('id,full_name,username,avatar_url,role').eq('id',otherId).maybeSingle();
+ if(profileError)console.warn('No se pudo cargar el perfil del contacto:',profileError);
+ const contactName=contact?.full_name||contact?.username||otherName||'Miembro';
+ const avatar=$('directChatAvatar');if(avatar){avatar.src=contact?.avatar_url||'logo.jpeg';avatar.onerror=()=>{avatar.onerror=null;avatar.src='logo.jpeg';};avatar.alt='Foto de '+contactName;}
+ say('directChatName',contactName);say('directChatUsername',contact?.username?'@'+contact.username:(contact?.role==='admin'?'Administración':''));
+ const one=[state.user.id,otherId].sort()[0],two=[state.user.id,otherId].sort()[1];
+ let {data:conv,error}=await supabase.from('direct_conversations').select('*').eq('user_one',one).eq('user_two',two).maybeSingle();
+ if(error)return alert('No se pudo abrir la conversación: '+error.message);
+ if(!conv){const r=await supabase.from('direct_conversations').insert({user_one:one,user_two:two}).select().single();conv=r.data;error=r.error;}
+ if(error||!conv)return alert('No se pudo crear la conversación: '+(error?.message||'No se recibió la conversación.'));
+ state.activeConversation=conv.id;state.otherUser=otherId;
+ $('directMessageInput').disabled=false;$('directMessageForm').querySelector('button').disabled=false;
+ go('mensajes');await loadDM();subscribeDM();
+}
+let dmLoading=false;
+async function loadDM(){
+ if(!state.activeConversation||!state.user||dmLoading)return;dmLoading=true;
+ try{
+  const conversationId=state.activeConversation;
+  const {data,error}=await supabase.from('direct_messages').select('*').eq('conversation_id',conversationId).order('created_at',{ascending:true});
+  if(error){console.error('Error al cargar mensajes:',error);const el=$('directMessages');if(el)el.innerHTML=`<p class="empty-state">No se pudieron cargar los mensajes: ${esc(error.message)}</p>`;return;}
+  const el=$('directMessages');if(!el)return;
+  el.innerHTML=(data||[]).map(m=>{
+   const mine=m.sender_id===state.user.id;
+   const ticks=m.read_at?'<span class="receipt blue" title="Visto">✓✓</span>':(m.delivered_at?'<span class="receipt" title="Entregado">✓✓</span>':'<span class="receipt" title="Enviado">✓</span>');
+   return `<div class="dm-bubble ${mine?'mine':''}">${esc(m.body)}<small>${new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})} ${mine?ticks:''}</small></div>`;
+  }).join('')||'<p class="empty-state">Salude para iniciar la conversación.</p>';
+  el.scrollTop=el.scrollHeight;
+  // Al abrir la conversación, los mensajes recibidos quedan entregados y leídos.
+  const pending=(data||[]).filter(m=>m.sender_id!==state.user.id&&(!m.delivered_at||!m.read_at));
+  if(pending.length){
+   const ids=pending.map(m=>m.id);
+   const {error:updateError}=await supabase.from('direct_messages').update({delivered_at:new Date().toISOString(),read_at:new Date().toISOString()}).in('id',ids).neq('sender_id',state.user.id);
+   if(updateError)console.error('No se pudieron actualizar las confirmaciones del chat. Revisa RLS y permisos de direct_messages:',updateError);
+   else{
+    const {data:updated,error:reloadError}=await supabase.from('direct_messages').select('*').eq('conversation_id',conversationId).order('created_at',{ascending:true});
+    if(!reloadError&&state.activeConversation===conversationId){el.innerHTML=(updated||[]).map(m=>{const mine=m.sender_id===state.user.id;const ticks=m.read_at?'<span class="receipt blue" title="Visto">✓✓</span>':(m.delivered_at?'<span class="receipt" title="Entregado">✓✓</span>':'<span class="receipt" title="Enviado">✓</span>');return `<div class="dm-bubble ${mine?'mine':''}">${esc(m.body)}<small>${new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})} ${mine?ticks:''}</small></div>`;}).join('');el.scrollTop=el.scrollHeight;}
+   }
+  }
+ }finally{dmLoading=false;}
+}
 function subscribeDM(){if(state.channel)supabase.removeChannel(state.channel);state.channel=supabase.channel('dm-'+state.activeConversation,{config:{presence:{key:state.user.id}}}).on('presence',{event:'sync'},()=>{const ps=state.channel.presenceState();state.presence=new Set(Object.keys(ps));loadDM();}).on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_messages',filter:'conversation_id=eq.'+state.activeConversation},payload=>{if(payload.new.sender_id!==state.user.id)audio('message');loadDM();}).on('postgres_changes',{event:'UPDATE',schema:'public',table:'direct_messages',filter:'conversation_id=eq.'+state.activeConversation},()=>loadDM()).on('broadcast',{event:'typing'},payload=>{say('typingIndicator',payload.payload?.name+' está escribiendo…');audio('typing');clearTimeout(state.typingTimer);state.typingTimer=setTimeout(()=>say('typingIndicator',''),1800);}).subscribe(async status=>{if(status==='SUBSCRIBED')await state.channel.track({user_id:state.user.id,online_at:new Date().toISOString()});});}
 if($('directMessageForm'))$('directMessageForm').addEventListener('submit',async e=>{e.preventDefault();const body=$('directMessageInput').value.trim();if(!body||!state.activeConversation)return;const {error}=await supabase.from('direct_messages').insert({conversation_id:state.activeConversation,sender_id:state.user.id,body});if(error)return alert(error.message);$('directMessageInput').value='';});
 if($('directMessageInput'))$('directMessageInput').addEventListener('input',()=>{const now=Date.now();if(state.channel&&now-(state.lastTyping||0)>1400){state.lastTyping=now;state.channel.send({type:'broadcast',event:'typing',payload:{name:state.profile?.full_name||'Alguien'}});}});
-async function loadConversations(){if(!configured||!state.user)return;const {data,error}=await supabase.from('direct_conversations').select('*').or(`user_one.eq.${state.user.id},user_two.eq.${state.user.id}`).order('created_at',{ascending:false});if(error)return;const otherIds=(data||[]).map(c=>c.user_one===state.user.id?c.user_two:c.user_one);if(!otherIds.length){$('conversationList').innerHTML='<p class="muted">Aún no tiene conversaciones.</p>';return;}const {data:users}=await supabase.from('profiles').select('id,full_name,username').in('id',otherIds);$('conversationList').innerHTML=(users||[]).map(u=>`<button class="member-row" data-open-dm="${u.id}" data-name="${esc(u.full_name||u.username)}"><b>${esc(u.full_name||u.username)}</b></button>`).join('');}
+async function loadConversations(){
+ if(!configured||!state.user)return;
+ const box=$('conversationList');if(!box)return;
+ const {data:conversations,error}=await supabase.from('direct_conversations').select('*').or(`user_one.eq.${state.user.id},user_two.eq.${state.user.id}`).order('created_at',{ascending:false});
+ if(error){console.error('Error al cargar conversaciones:',error);box.innerHTML=`<p class="muted">No se pudieron cargar las conversaciones: ${esc(error.message)}</p>`;return;}
+ const otherIds=[...new Set((conversations||[]).map(c=>c.user_one===state.user.id?c.user_two:c.user_one))];
+ if(!otherIds.length){box.innerHTML='<p class="muted">Aún no tiene conversaciones.</p>';return;}
+ const {data:users,error:usersError}=await supabase.from('profiles').select('id,full_name,username,avatar_url,role').in('id',otherIds);
+ if(usersError){console.error('Error al cargar perfiles de conversaciones:',usersError);box.innerHTML=`<p class="muted">No se pudieron cargar los perfiles: ${esc(usersError.message)}</p>`;return;}
+ const byId=new Map((users||[]).map(u=>[u.id,u]));
+ box.innerHTML=otherIds.map(id=>{const u=byId.get(id);if(!u)return '';const name=u.full_name||u.username||'Miembro';return `<button type="button" class="member-row conversation-item ${state.otherUser===id?'active':''}" data-open-dm="${u.id}" data-name="${esc(name)}"><img src="${esc(u.avatar_url||'logo.jpeg')}" alt="" onerror="this.onerror=null;this.src='logo.jpeg'"><span class="member-info"><b>${esc(name)}</b><small>${u.role==='admin'?'Administración':('@'+esc(u.username||'miembro'))}</small></span></button>`;}).join('')||'<p class="muted">No se encontraron perfiles para estas conversaciones.</p>';
+}
 
 let chatSearchTimer=null;
 async function searchChatUsers(){
