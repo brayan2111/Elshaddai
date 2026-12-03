@@ -1209,25 +1209,6 @@ button,a,.btn{touch-action:manipulation}
 @media(max-width:900px){.admin-live-room-controls{grid-template-columns:1fr}.live-idle-actions,.live-control-group{justify-content:flex-start}.live-control-group{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.live-control-btn{min-width:0}}
 @media(max-width:560px){.admin-live-room-controls{padding:15px}.live-control-group{grid-template-columns:repeat(2,minmax(0,1fr))}.live-control-btn{min-height:66px}.live-start-cta{width:100%;justify-content:center}.live-participants-heading{display:grid}}
 
- 
-/* Ajustes de navegación, stickers animados y rachas */
-.nav-count-badge{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:5px;border-radius:99px;background:#d72d4b;color:#fff;font:700 .7rem var(--body);vertical-align:middle;box-shadow:0 0 0 2px rgba(215,45,75,.16)}
-.nav-count-badge[hidden]{display:none}
-.community-layout{grid-template-columns:minmax(0,1fr) 260px}
-.community-count{display:none!important}
-.chat-sticker-wrap{position:relative;padding:8px 14px 0}
-.chat-sticker-picker{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;padding:12px;margin:8px 0;border:1px solid var(--line);border-radius:14px;background:#101b26}
-.chat-sticker-picker[hidden]{display:none}
-.chat-sticker-picker button{border:0;border-radius:12px;background:#1d2c39;font-size:2rem;min-height:58px;cursor:pointer;animation:stickerFloat 2s ease-in-out infinite}
-.chat-sticker-picker button:nth-child(2n){animation-delay:.3s}
-.chat-sticker-picker button:nth-child(3n){animation-delay:.6s}
-.chat-sticker-picker button:hover{transform:scale(1.18) rotate(-6deg)}
-@keyframes stickerFloat{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-4px) scale(1.08)}}
-.dm-bubble.sticker-message{background:transparent;border:0;padding:4px;font-size:3.2rem;line-height:1.1;filter:drop-shadow(0 5px 8px #0006);animation:stickerPop .35s cubic-bezier(.2,1.6,.4,1)}
-@keyframes stickerPop{0%{transform:scale(.25) rotate(-15deg);opacity:.2}100%{transform:scale(1);opacity:1}}
-.streak-panel{margin:10px 14px;padding:12px 14px;border:1px solid rgba(255,130,55,.42);border-radius:14px;background:linear-gradient(110deg,rgba(120,43,20,.24),rgba(255,130,55,.08))}
-.streak-summary{display:flex;align-items:center;gap:10px}.streak-flame{font-size:2rem;filter:drop-shadow(0 0 8px #ff6a22)}.streak-summary div{flex:1}.streak-summary b,.streak-summary small{display:block}.streak-summary small{color:var(--muted);font-size:.75rem}.streak-summary strong{font-size:1.5rem;color:#ff9b48}.streak-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:9px}.streak-actions small{margin-left:auto}
-@media(max-width:850px){.community-layout{grid-template-columns:1fr}.community-side{position:static}.chat-sticker-picker{grid-template-columns:repeat(5,1fr)}}
 </style>
 
 <style id="dm-profile-receipts-fix">
@@ -1271,7 +1252,7 @@ button,a,.btn{touch-action:manipulation}
     <a href="#biblioteca" data-go="biblioteca" data-nav="biblioteca" data-auth-nav hidden>Biblioteca</a>
     <a href="#musica" data-go="musica" data-nav="musica" data-auth-nav hidden>Música</a>
     <a href="#perfil" data-go="perfil" data-nav="perfil" data-auth-nav hidden>Perfil</a>
-    <a href="#mensajes" data-go="mensajes" data-nav="mensajes" data-auth-nav hidden>Chat <span id="navChatBadge" class="nav-count-badge" hidden></span></a>
+    <a href="#mensajes" data-go="mensajes" data-nav="mensajes" data-auth-nav hidden>Chat</a>
   </nav>
   <div class="top-account-actions" data-auth-nav hidden>
     <button class="top-logout-btn" id="logoutBtn" type="button" title="Cerrar sesión" aria-label="Cerrar sesión"><span aria-hidden="true">↪</span><span>Cerrar sesión</span></button>
@@ -1935,13 +1916,13 @@ button,a,.btn{touch-action:manipulation}
 </section>
 
 <section id="comunidad" class="view private-view">
-  <div class="community-head"><div><p class="kicker">Fe · Amistad · Servicio</p><h1 class="title-gold">Comunidad El Shaddai</h1><p class="lead">Un espacio para compartir testimonios, fotografías, videos y palabras de edificación.</p><button class="btn ghost" data-go="live-comunidad">Ver transmisión en vivo</button></div></div>
+  <div class="community-head"><div><p class="kicker">Fe · Amistad · Servicio</p><h1 class="title-gold">Comunidad El Shaddai</h1><p class="lead">Un espacio para compartir testimonios, fotografías, videos y palabras de edificación.</p><button class="btn ghost" data-go="live-comunidad">Ver transmisión en vivo</button></div><div class="community-count panel"><b id="communityMemberCount">—</b><span>miembros registrados</span></div></div>
   <div class="community-layout">
     <div class="community-main">
       <form class="panel post-composer" id="postForm"><div class="composer-user"><img id="composerAvatar" src="logo.jpeg" alt=""><div><b id="composerName">Mi perfil</b><small>Publicación para la comunidad</small></div></div><textarea id="postText" rows="3" maxlength="2000" placeholder="¿Qué desea compartir con la comunidad?"></textarea><div class="composer-actions"><label class="upload-label">＋ Foto o video<input id="postMedia" type="file" accept="image/*,video/*" hidden></label><span id="postFileName" class="muted">No se ha seleccionado archivo</span><button class="btn gold" type="submit">Enviar publicación</button></div><p class="muted moderation-note">Las publicaciones de miembros quedan pendientes de aprobación. El contenido multimedia se revisará para impedir material sexual explícito.</p><p id="postFeedback" class="auth-feedback" role="status"></p></form>
       <div class="feed-head"><h2 class="h2">Publicaciones de la congregación</h2><button class="tool" id="refreshFeed" type="button">↻ Actualizar</button></div><div id="communityFeed" class="community-feed"><div class="panel empty-state">Inicie sesión y conecte Supabase para cargar las publicaciones.</div></div>
     </div>
-    <aside class="community-side"><div class="panel"><h2 class="h2">Normas de la comunidad</h2><ul class="community-rules"><li>Compartir contenido respetuoso y edificante.</li><li>No se permite pornografía ni contenido sexual explícito.</li><li>Las publicaciones de usuarios requieren aprobación.</li><li>El administrador puede moderar y retirar contenido.</li></ul></div></aside>
+    <aside class="community-side"><div class="panel"><h2 class="h2">Miembros</h2><p class="muted">Siga a otros miembros. El chat privado entre usuarios se habilita cuando ambos se siguen.</p><input id="memberSearch" type="search" placeholder="Buscar personas…"><div id="memberList" class="member-list"><p class="muted">La lista aparecerá al conectar Supabase.</p></div></div><div class="panel"><h2 class="h2">Normas de la comunidad</h2><ul class="community-rules"><li>Compartir contenido respetuoso y edificante.</li><li>No se permite pornografía ni contenido sexual explícito.</li><li>Las publicaciones de usuarios requieren aprobación.</li><li>El administrador puede moderar y retirar contenido.</li></ul></div></aside>
   </div>
 </section>
 
@@ -1950,10 +1931,7 @@ button,a,.btn{touch-action:manipulation}
 </section>
 
 <section id="mensajes" class="view private-view">
-  <div class="messages-page"><div class="messages-heading"><p class="kicker">Conversaciones privadas</p><h1 class="title-gold">Mensajes</h1><p class="muted">El chat entre miembros se habilita cuando ambos se siguen. La administración puede conversar con cualquier miembro.</p></div><div class="messages-layout panel"><aside class="conversation-list"><h2 class="h2">Conversaciones</h2><label class="chat-user-search-label" for="chatUserSearch">Buscar personas</label><input id="chatUserSearch" type="search" placeholder="Escribe un nombre o usuario…" autocomplete="off"><div id="chatSearchResults" class="chat-search-results" aria-live="polite"></div><div id="conversationList"><p class="muted">Sus conversaciones aparecerán aquí.</p></div></aside><section class="direct-chat"><div class="direct-chat-head"><div class="dm-contact"><img id="directChatAvatar" src="logo.jpeg" alt="Foto del contacto"><div><b id="directChatName">Seleccione una conversación</b><small id="directChatUsername" class="muted"></small></div></div><span id="directChatPresence" class="muted"></span></div><div id="directMessages" class="direct-messages"><p class="empty-state">Elija a una persona para comenzar.</p></div><div id="typingIndicator" class="typing-indicator" aria-live="polite"></div>
-<div id="streakPanel" class="streak-panel" hidden><div class="streak-summary"><span class="streak-flame">🔥</span><div><b id="streakTitle">Racha de conversación</b><small id="streakStatus">Invita a esta persona para comenzar una racha.</small></div><strong id="streakDays">0</strong></div><div class="streak-actions"><button class="tool" id="streakInviteBtn" type="button">Invitar a racha</button><button class="tool" id="streakAcceptBtn" type="button" hidden>Aceptar invitación</button><button class="tool" id="streakRenameBtn" type="button" hidden>Nombrar racha</button><button class="tool" id="streakRecoverBtn" type="button" hidden>Recuperar racha</button><small id="streakLives" class="muted">5 oportunidades mensuales</small></div></div>
-<div class="chat-sticker-wrap"><button class="tool" id="chatStickerToggle" type="button" aria-expanded="false">☺ Stickers</button><div id="chatStickerPicker" class="chat-sticker-picker" hidden><button type="button" data-chat-sticker="🙏">🙏</button><button type="button" data-chat-sticker="❤️">❤️</button><button type="button" data-chat-sticker="🥰">🥰</button><button type="button" data-chat-sticker="😂">😂</button><button type="button" data-chat-sticker="🔥">🔥</button><button type="button" data-chat-sticker="🕊️">🕊️</button><button type="button" data-chat-sticker="🎉">🎉</button><button type="button" data-chat-sticker="🌹">🌹</button><button type="button" data-chat-sticker="💖">💖</button><button type="button" data-chat-sticker="✨">✨</button></div></div>
-<form id="directMessageForm" class="direct-message-form"><input id="directMessageInput" maxlength="4000" placeholder="Escriba un mensaje…" autocomplete="off" disabled><button class="btn gold" type="submit" disabled>Enviar</button></form><p class="receipt-legend"><span>✓</span> Enviado <span>✓✓</span> Entregado <span class="blue">✓✓</span> Visto</p></section></div></div>
+  <div class="messages-page"><div class="messages-heading"><p class="kicker">Conversaciones privadas</p><h1 class="title-gold">Mensajes <span id="chatUnreadBadge" class="social-notice" hidden>0 nuevos</span></h1><p class="muted">El chat entre miembros se habilita cuando ambos se siguen. La administración puede conversar con cualquier miembro.</p></div><div class="messages-layout panel"><aside class="conversation-list"><h2 class="h2">Conversaciones</h2><label class="chat-user-search-label" for="chatUserSearch">Buscar personas</label><input id="chatUserSearch" type="search" placeholder="Escribe un nombre o usuario…" autocomplete="off"><div id="chatSearchResults" class="chat-search-results" aria-live="polite"></div><div id="conversationList"><p class="muted">Sus conversaciones aparecerán aquí.</p></div></aside><section class="direct-chat"><div class="direct-chat-head"><div class="dm-contact"><img id="directChatAvatar" src="logo.jpeg" alt="Foto del contacto"><div><b id="directChatName">Seleccione una conversación</b><small id="directChatUsername" class="muted"></small></div></div><span id="directChatPresence" class="muted"></span></div><div id="directMessages" class="direct-messages"><p class="empty-state">Elija a una persona para comenzar.</p></div><div id="typingIndicator" class="typing-indicator" aria-live="polite"></div><form id="directMessageForm" class="direct-message-form"><input id="directMessageInput" maxlength="4000" placeholder="Escriba un mensaje…" autocomplete="off" disabled><button class="btn gold" type="submit" disabled>Enviar</button></form><p class="receipt-legend"><span>✓</span> Enviado <span>✓✓</span> Entregado <span class="blue">✓✓</span> Visto</p></section></div></div>
 </section>
 
 <section id="admin" class="view private-view admin-view" data-admin-only hidden>
@@ -1965,7 +1943,7 @@ button,a,.btn{touch-action:manipulation}
 
 <section id="live-comunidad" class="view private-view">
   <div class="private-live-wrap">
-    <div class="private-live-heading"><div><p class="kicker">Fundación El Shaddai · En directo</p><h1 class="title-gold">Live de la comunidad</h1><p id="communityLiveStatus" class="muted">Conectando con la sala en vivo…</p></div><div class="live-heading-actions"><span class="badge" id="privateLiveBadge">● Fuera del aire</span></div></div>
+    <div class="private-live-heading"><div><p class="kicker">Fundación El Shaddai · En directo</p><h1 class="title-gold">Live de la comunidad</h1><p id="communityLiveStatus" class="muted">Conectando con la sala en vivo…</p></div><div class="live-heading-actions"><span class="badge" id="privateLiveBadge">● Fuera del aire</span><a class="btn ghost sm" href="#admin" data-go="admin" data-admin-only hidden>Volver al panel administrativo</a></div></div>
     <div id="adminLiveRoomControls" class="panel admin-live-room-controls" data-admin-only hidden>
       <div class="live-control-intro"><p class="kicker">Panel del anfitrión</p><h2 class="h2">Control de transmisión</h2><p class="muted">Inicia cuando estés listo. Los controles adicionales aparecerán únicamente mientras estés transmitiendo.</p></div>
       <div id="adminLiveIdleActions" class="live-idle-actions"><button class="btn gold live-start-cta" id="startAdminLiveRoom" type="button"><span aria-hidden="true">●</span> Iniciar transmisión</button></div>
@@ -3598,7 +3576,7 @@ async function openDM(otherId,otherName){
  if(error||!conv)return alert('No se pudo crear la conversación: '+(error?.message||'No se recibió la conversación.'));
  state.activeConversation=conv.id;state.otherUser=otherId;
  $('directMessageInput').disabled=false;$('directMessageForm').querySelector('button').disabled=false;
- go('mensajes');await loadDM();subscribeDM();await loadConversationStreak();await refreshUnreadChatCount();
+ go('mensajes');await loadDM();subscribeDM();await refreshUnreadChatCount();
 }
 let dmLoading=false;
 async function loadDM(){
@@ -3611,7 +3589,7 @@ async function loadDM(){
   el.innerHTML=(data||[]).map(m=>{
    const mine=m.sender_id===state.user.id;
    const ticks=m.read_at?'<span class="receipt blue" title="Visto">✓✓</span>':(m.delivered_at?'<span class="receipt" title="Entregado">✓✓</span>':'<span class="receipt" title="Enviado">✓</span>');
-   return `<div class="dm-bubble ${mine?'mine':''} ${m.content_type==='sticker'?'sticker-message':''}">${m.content_type==='sticker'?esc(m.body):esc(m.body)}<small>${new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})} ${mine?ticks:''}</small></div>`;
+   return `<div class="dm-bubble ${mine?'mine':''}">${esc(m.body)}<small>${new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})} ${mine?ticks:''}</small></div>`;
   }).join('')||'<p class="empty-state">Salude para iniciar la conversación.</p>';
   el.scrollTop=el.scrollHeight;
   // Al abrir la conversación, los mensajes recibidos quedan entregados y leídos.
@@ -3622,51 +3600,14 @@ async function loadDM(){
    if(updateError)console.error('No se pudieron actualizar las confirmaciones del chat. Revisa RLS y permisos de direct_messages:',updateError);
    else{
     const {data:updated,error:reloadError}=await supabase.from('direct_messages').select('*').eq('conversation_id',conversationId).order('created_at',{ascending:true});
-    if(!reloadError&&state.activeConversation===conversationId){el.innerHTML=(updated||[]).map(m=>{const mine=m.sender_id===state.user.id;const ticks=m.read_at?'<span class="receipt blue" title="Visto">✓✓</span>':(m.delivered_at?'<span class="receipt" title="Entregado">✓✓</span>':'<span class="receipt" title="Enviado">✓</span>');return `<div class="dm-bubble ${mine?'mine':''} ${m.content_type==='sticker'?'sticker-message':''}">${m.content_type==='sticker'?esc(m.body):esc(m.body)}<small>${new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})} ${mine?ticks:''}</small></div>`;}).join('');el.scrollTop=el.scrollHeight;}
+    if(!reloadError&&state.activeConversation===conversationId){el.innerHTML=(updated||[]).map(m=>{const mine=m.sender_id===state.user.id;const ticks=m.read_at?'<span class="receipt blue" title="Visto">✓✓</span>':(m.delivered_at?'<span class="receipt" title="Entregado">✓✓</span>':'<span class="receipt" title="Enviado">✓</span>');return `<div class="dm-bubble ${mine?'mine':''}">${esc(m.body)}<small>${new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})} ${mine?ticks:''}</small></div>`;}).join('');el.scrollTop=el.scrollHeight;}
    }
   }
  }finally{dmLoading=false;refreshUnreadChatCount();}
 }
-function subscribeDM(){if(state.channel)supabase.removeChannel(state.channel);state.channel=supabase.channel('dm-'+state.activeConversation,{config:{presence:{key:state.user.id}}}).on('presence',{event:'sync'},()=>{const ps=state.channel.presenceState();state.presence=new Set(Object.keys(ps));loadDM();}).on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_messages',filter:'conversation_id=eq.'+state.activeConversation},payload=>{if(payload.new.sender_id!==state.user.id)audio('message');loadDM();loadConversationStreak();}).on('postgres_changes',{event:'UPDATE',schema:'public',table:'direct_messages',filter:'conversation_id=eq.'+state.activeConversation},()=>loadDM()).on('broadcast',{event:'typing'},payload=>{say('typingIndicator','Escribiendo…');clearTimeout(state.typingTimer);state.typingTimer=setTimeout(()=>say('typingIndicator',''),1800);}).subscribe(async status=>{if(status==='SUBSCRIBED')await state.channel.track({user_id:state.user.id,online_at:new Date().toISOString()});});}
-if($('directMessageForm'))$('directMessageForm').addEventListener('submit',async e=>{e.preventDefault();const body=$('directMessageInput').value.trim();if(!body||!state.activeConversation)return;const {error}=await supabase.from('direct_messages').insert({conversation_id:state.activeConversation,sender_id:state.user.id,body});if(error)return alert(error.message);$('directMessageInput').value='';await loadDM();await loadConversationStreak();});
+function subscribeDM(){if(state.channel)supabase.removeChannel(state.channel);state.channel=supabase.channel('dm-'+state.activeConversation,{config:{presence:{key:state.user.id}}}).on('presence',{event:'sync'},()=>{const ps=state.channel.presenceState();state.presence=new Set(Object.keys(ps));loadDM();}).on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_messages',filter:'conversation_id=eq.'+state.activeConversation},payload=>{if(payload.new.sender_id!==state.user.id)audio('message');loadDM();}).on('postgres_changes',{event:'UPDATE',schema:'public',table:'direct_messages',filter:'conversation_id=eq.'+state.activeConversation},()=>loadDM()).on('broadcast',{event:'typing'},payload=>{say('typingIndicator','Escribiendo…');clearTimeout(state.typingTimer);state.typingTimer=setTimeout(()=>say('typingIndicator',''),1800);}).subscribe(async status=>{if(status==='SUBSCRIBED')await state.channel.track({user_id:state.user.id,online_at:new Date().toISOString()});});}
+if($('directMessageForm'))$('directMessageForm').addEventListener('submit',async e=>{e.preventDefault();const body=$('directMessageInput').value.trim();if(!body||!state.activeConversation)return;const {error}=await supabase.from('direct_messages').insert({conversation_id:state.activeConversation,sender_id:state.user.id,body});if(error)return alert(error.message);$('directMessageInput').value='';});
 if($('directMessageInput'))$('directMessageInput').addEventListener('input',()=>{const now=Date.now();if(state.channel&&now-(state.lastTyping||0)>1400){state.lastTyping=now;state.channel.send({type:'broadcast',event:'typing',payload:{name:state.profile?.full_name||'Alguien'}});}});
-
-// Stickers animados y rachas de conversación. La invitación debe aceptarse antes de contar días.
-const stickerToggle=$('chatStickerToggle');
-if(stickerToggle)stickerToggle.addEventListener('click',()=>{const panel=$('chatStickerPicker');panel.hidden=!panel.hidden;stickerToggle.setAttribute('aria-expanded',String(!panel.hidden));});
-document.addEventListener('click',async e=>{
- const sticker=e.target.closest('[data-chat-sticker]');
- if(sticker&&state.activeConversation&&state.user){
-  const {error}=await supabase.from('direct_messages').insert({conversation_id:state.activeConversation,sender_id:state.user.id,body:sticker.dataset.chatSticker,content_type:'sticker'});
-  if(error){alert('No se pudo enviar el sticker. Ejecuta la actualización SQL de chat: '+error.message);return;}
-  $('chatStickerPicker').hidden=true;await loadDM();return;
- }
-});
-async function loadConversationStreak(){
- const panel=$('streakPanel');if(!panel||!state.activeConversation||!state.user||!configured){if(panel)panel.hidden=true;return;}
- panel.hidden=false;
- await supabase.rpc('manage_conversation_streak',{p_conversation_id:state.activeConversation,p_action:'refresh',p_value:null});
- const {data,error}=await supabase.from('conversation_streaks').select('*').eq('conversation_id',state.activeConversation).maybeSingle();
- if(error){$('streakStatus').textContent='Activa las rachas ejecutando el SQL complementario.';return;}
- const row=data;
- $('streakDays').textContent=row?.current_days||0;
- $('streakTitle').textContent=row?.streak_name||'Racha de conversación';
- $('streakStatus').textContent=!row?'Invita a esta persona para comenzar una racha.':row.status==='pending'?(row.invited_by===state.user.id?'Invitación enviada; esperando respuesta.':'Te han invitado a una racha. ¡Acéptala!'):row.status==='active'?'Ambos deben enviarse mensajes cada día para mantenerla.':'La racha está pausada.';
- $('streakInviteBtn').hidden=!!row;
- $('streakAcceptBtn').hidden=!(row?.status==='pending'&&row.invited_by!==state.user.id);
- $('streakRenameBtn').hidden=row?.status!=='active';
- $('streakRecoverBtn').hidden=!(row?.status==='broken'&&(row.recovery_remaining||0)>0);
- $('streakLives').textContent=`${row?.recovery_remaining??5} oportunidades disponibles · se renuevan cada mes`;
-}
-async function streakAction(action,args={}){
- const {data,error}=await supabase.rpc('manage_conversation_streak',{p_conversation_id:state.activeConversation,p_action:action,p_value:args.value||null});
- if(error){alert('No se pudo actualizar la racha: '+error.message+'. Ejecuta el SQL complementario en Supabase.');return;}
- await loadConversationStreak();
-}
-$('streakInviteBtn')?.addEventListener('click',()=>streakAction('invite'));
-$('streakAcceptBtn')?.addEventListener('click',()=>streakAction('accept'));
-$('streakRenameBtn')?.addEventListener('click',()=>{const value=prompt('Escribe el nombre de esta racha (máximo 30 caracteres):');if(value?.trim())streakAction('rename',{value:value.trim().slice(0,30)});});
-$('streakRecoverBtn')?.addEventListener('click',()=>{if(confirm('¿Usar una oportunidad mensual para recuperar esta racha?'))streakAction('recover');});
 async function loadConversations(){
  if(!configured||!state.user)return;
  const box=$('conversationList');if(!box)return;
@@ -3743,7 +3684,7 @@ document.addEventListener('click',async e=>{
 
 // Avisos en tiempo real: publicaciones pendientes para administración y mensajes privados nuevos.
 async function refreshUnreadChatCount(){
- if(!state.user||!configured)return;const {data:convs,error}=await supabase.from('direct_conversations').select('id,user_one,user_two').or(`user_one.eq.${state.user.id},user_two.eq.${state.user.id}`);if(error)return;const ids=(convs||[]).map(c=>c.id);if(!ids.length){state.unreadChatCount=0;}else{const {count,error:msgErr}=await supabase.from('direct_messages').select('id',{count:'exact',head:true}).in('conversation_id',ids).neq('sender_id',state.user.id).is('read_at',null);if(msgErr){console.warn('No se pudo calcular mensajes sin leer:',msgErr);return;}state.unreadChatCount=count||0;}const badge=$('navChatBadge');if(badge){badge.hidden=!state.unreadChatCount;badge.textContent=state.unreadChatCount>99?'99+':String(state.unreadChatCount);badge.title=state.unreadChatCount+' mensaje(s) sin leer';}}
+ if(!state.user||!configured)return;const {data:convs,error}=await supabase.from('direct_conversations').select('id,user_one,user_two').or(`user_one.eq.${state.user.id},user_two.eq.${state.user.id}`);if(error)return;const ids=(convs||[]).map(c=>c.id);if(!ids.length){state.unreadChatCount=0;}else{const {count,error:msgErr}=await supabase.from('direct_messages').select('id',{count:'exact',head:true}).in('conversation_id',ids).neq('sender_id',state.user.id).is('read_at',null);if(msgErr){console.warn('No se pudo calcular mensajes sin leer:',msgErr);return;}state.unreadChatCount=count||0;}const badge=$('chatUnreadBadge');if(badge){badge.hidden=!state.unreadChatCount;badge.textContent=state.unreadChatCount+' sin leer';}}
 function notifyBrowser(title,body){try{if(document.hidden&&'Notification'in window&&Notification.permission==='granted')new Notification(title,{body});}catch(e){}}
 function subscribeSocialNotifications(){
  if(!configured||!state.user)return;if(state.notificationChannel)supabase.removeChannel(state.notificationChannel);
@@ -3751,7 +3692,6 @@ function subscribeSocialNotifications(){
  .on('postgres_changes',{event:'INSERT',schema:'public',table:'community_posts'},payload=>{if(isAdmin()&&payload.new.status==='pending'){audio('notify');state.pendingPostCount=(state.pendingPostCount||0)+1;const b=$('adminPendingBadge');if(b){b.hidden=false;b.textContent=state.pendingPostCount+' por aprobar';}say('adminPendingNotice','¡Nueva publicación pendiente de aprobación!');notifyBrowser('El Shaddai · Nueva publicación','Hay una publicación esperando tu aprobación.');if($('admin')?.classList.contains('active'))loadAdmin();}})
  .on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_messages'},payload=>{if(payload.new.sender_id===state.user.id)return;refreshUnreadChatCount();if(payload.new.conversation_id!==state.activeConversation){audio('message');notifyBrowser('El Shaddai · Nuevo mensaje','Tienes un mensaje privado nuevo.');} })
  .on('postgres_changes',{event:'INSERT',schema:'public',table:'community_comments'},payload=>{if(payload.new.author_id!==state.user.id&&$('comunidad')?.classList.contains('active'))loadFeed();})
- .on('postgres_changes',{event:'*',schema:'public',table:'conversation_streaks'},payload=>{if(payload.new?.conversation_id===state.activeConversation){loadConversationStreak();if(payload.new?.invited_by!==state.user.id){audio('notify');notifyBrowser('El Shaddai · Invitación de racha','Te han invitado a iniciar una racha de conversación.');}}})
  .subscribe();refreshUnreadChatCount();
 }
 // Los controles de cámara y transmisión se enlazan con la sala WebRTC más abajo.
