@@ -3268,67 +3268,67 @@ window.SHADDAI_DICCIONARIO = {"alpha":[{"letter":"A","page":53},{"letter":"B","p
 @media(max-width:860px){.top-account-actions{margin-left:auto}.top-logout-btn{padding:8px 10px}.top-logout-btn span:last-child{display:none}.top{gap:8px}}
 
 
-/* ===== Sala Live: experiencia renovada y permisos visibles ===== */
+/* ===== Ajustes añadidos: sala Live más clara y jerarquizada ===== */
 [data-admin-only][hidden]{display:none!important}
-.top-logout-btn:disabled{opacity:.55;cursor:wait}
-.private-live-wrap{max-width:1500px}
-.private-live-heading{
-  position:relative;isolation:isolate;padding:clamp(20px,3vw,34px);
-  border:1px solid rgba(198,167,107,.28);border-radius:20px;
-  background:radial-gradient(ellipse at 90% 0,rgba(75,163,168,.18),transparent 42%),
-             linear-gradient(135deg,#17283c 0%,#101b2a 68%,#0c1725 100%);
-  box-shadow:0 18px 48px rgba(0,0,0,.2);margin-bottom:20px
+#live-comunidad .private-live-wrap{max-width:1480px}
+#live-comunidad .private-live-heading{
+  padding:clamp(20px,3vw,32px);margin-bottom:20px;border:1px solid rgba(198,167,107,.22);
+  border-radius:20px;background:linear-gradient(125deg,rgba(23,38,58,.98),rgba(12,25,40,.94));
+  box-shadow:0 18px 50px rgba(0,0,0,.18)
 }
-.private-live-heading:after{content:"";position:absolute;right:7%;top:18%;width:130px;height:130px;border:1px solid rgba(198,167,107,.12);border-radius:50%;box-shadow:0 0 0 18px rgba(198,167,107,.025),0 0 0 38px rgba(75,163,168,.025);z-index:-1}
-.private-live-heading .kicker{margin-bottom:7px}
-.private-live-heading h1{font-size:clamp(2rem,4vw,3.35rem)}
-.private-live-heading #communityLiveStatus{margin:8px 0 0;max-width:60ch}
-.private-live-heading .live-heading-actions{align-self:center}
-.private-live-heading .badge{padding:9px 15px;letter-spacing:.08em}
-.private-live-layout{gap:20px}
-.private-live-stage,.private-live-chat{border-radius:18px;border-color:rgba(169,193,210,.2);box-shadow:0 16px 42px rgba(0,0,0,.2)}
-.private-live-stage{padding:14px;background:linear-gradient(180deg,#17283c,#111e2e)}
-.private-live-video-wrap{border:1px solid rgba(169,193,210,.16);border-radius:14px;min-height:clamp(250px,38vw,540px);box-shadow:inset 0 0 50px #0008}
-.private-live-placeholder{background:radial-gradient(ellipse at 50% 35%,rgba(75,163,168,.22),transparent 48%),linear-gradient(145deg,#17283c,#070e18 76%)}
-.private-live-placeholder span{width:78px;height:78px;display:grid;place-items:center;border-radius:22px;background:rgba(198,167,107,.12);border:1px solid rgba(198,167,107,.28);font-size:2.3rem}
-.private-live-placeholder b{font:600 1.15rem var(--head);color:#e0c18a}
-.private-live-stage-foot{padding:15px 5px 3px;font-weight:700;letter-spacing:.02em}
-.private-live-stage-foot span:first-child{color:#e0c18a}
-.private-live-chat{background:linear-gradient(180deg,#17283c,#101b2a)}
-.private-live-chat-head{padding:18px 20px}
-.private-live-chat-head b{font:600 1rem var(--head);color:#e0c18a}
-.private-live-chat-head small{display:block;margin-top:3px}
-.private-live-reactions{padding:12px 14px;gap:8px}
-.private-live-reactions button{border-radius:12px;background:rgba(75,163,168,.09);border-color:rgba(169,193,210,.18);transition:transform .18s,background .18s}
-.private-live-reactions button:hover{transform:translateY(-3px);background:rgba(75,163,168,.2)}
-.private-live-chat-form{padding:12px 14px 14px}
-.private-live-chat-form input{border-radius:12px;background:#091321}
-.admin-live-room-controls{position:relative;overflow:hidden}
-.admin-live-room-controls:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(180deg,#c6a76b,#6ca8a8)}
-.live-control-btn{border-radius:13px;min-width:92px;background:rgba(75,163,168,.08);transition:transform .18s,border-color .18s,background .18s}
-.live-control-btn:hover:not(:disabled){transform:translateY(-3px);background:rgba(75,163,168,.16);border-color:#82b9b8}
-.live-control-btn.live-end-btn{background:rgba(217,75,85,.1);border-color:rgba(217,75,85,.35)}
-.live-control-btn.live-end-btn:hover:not(:disabled){background:rgba(217,75,85,.22);border-color:#d94b55}
-.private-live-note{max-width:100ch;margin:15px auto 0;text-align:center;font-size:.82rem;line-height:1.7}
-@media(max-width:860px){
-  .private-live-heading{padding:22px 18px}
-  .private-live-heading:after{width:90px;height:90px;right:5%;top:15%}
-  .private-live-layout{gap:14px}
-  .private-live-video-wrap{min-height:clamp(210px,55vw,380px)}
-  .private-live-chat{min-height:390px}
-  .admin-live-room-controls{grid-template-columns:1fr;padding:17px}
-  .live-idle-actions{justify-content:stretch}
-  .live-control-group{justify-content:center}
+#live-comunidad .private-live-heading .kicker{margin-bottom:7px}
+#live-comunidad .private-live-heading .title-gold{font-size:clamp(2rem,4vw,3.15rem)}
+#live-comunidad #communityLiveStatus{margin:8px 0 0;max-width:65ch}
+#live-comunidad .badge{padding:9px 15px;letter-spacing:.1em}
+#live-comunidad .badge.on{background:linear-gradient(135deg,#d94b55,#a92f42);box-shadow:0 0 24px rgba(217,75,85,.22)}
+#live-comunidad .private-live-layout{gap:20px;align-items:start}
+#live-comunidad .private-live-stage,#live-comunidad .private-live-chat{
+  border-radius:18px;border-color:rgba(169,193,210,.16);background:linear-gradient(180deg,#142338,#0f1b2b);
+  box-shadow:0 16px 42px rgba(0,0,0,.2)
+}
+#live-comunidad .private-live-stage{padding:14px}
+#live-comunidad .private-live-video-wrap{
+  min-height:clamp(260px,42vw,520px);border:1px solid rgba(198,167,107,.22);
+  border-radius:14px;background:radial-gradient(ellipse at 50% 35%,#1a344d,#050a11 75%)
+}
+#live-comunidad .private-live-video-wrap video{object-fit:contain}
+#live-comunidad .private-live-placeholder{background:radial-gradient(ellipse at 50% 30%,rgba(75,163,168,.22),transparent 45%),linear-gradient(145deg,#172b40,#070d16)}
+#live-comunidad .private-live-placeholder>span{display:grid;place-items:center;width:78px;height:78px;border:1px solid rgba(198,167,107,.38);border-radius:24px;background:rgba(198,167,107,.09);font-size:2.3rem}
+#live-comunidad .private-live-placeholder>b{font:600 clamp(1rem,2vw,1.3rem) var(--head);color:#e0c18a}
+#live-comunidad .private-live-stage-foot{padding:14px 5px 3px;align-items:center}
+#live-comunidad .private-live-chat{border-radius:18px}
+#live-comunidad .private-live-chat-head{padding:17px 18px;background:rgba(255,255,255,.025)}
+#live-comunidad .private-live-chat-head b{font:600 1rem var(--head);color:#e0c18a}
+#live-comunidad .private-live-messages{gap:10px;padding:16px}
+#live-comunidad .private-live-message{border:1px solid rgba(169,193,210,.1);background:rgba(255,255,255,.045);padding:10px 12px}
+#live-comunidad .private-live-message b{color:#e0c18a}
+#live-comunidad .private-live-message.reaction{border-color:rgba(198,167,107,.2);background:rgba(198,167,107,.1)}
+#live-comunidad .private-live-reactions{background:rgba(255,255,255,.02)}
+#live-comunidad .private-live-reactions button{min-width:38px;border:1px solid rgba(169,193,210,.12);transition:transform .18s,background .18s}
+#live-comunidad .private-live-reactions button:active{transform:scale(.92)}
+#live-comunidad .private-live-chat-form{background:rgba(7,15,25,.55)}
+#live-comunidad .private-live-chat-form input{background:#07111c;border-radius:12px}
+#live-comunidad .admin-live-room-controls{border-radius:18px;box-shadow:0 12px 34px rgba(0,0,0,.16)}
+#live-comunidad .live-start-cta{min-height:58px}
+#live-comunidad .live-control-btn{min-width:104px;min-height:82px}
+#live-comunidad .private-live-note{max-width:100ch;margin:18px auto 0;text-align:center;line-height:1.7}
+@media(max-width:900px){
+  #live-comunidad .private-live-heading{padding:20px}
+  #live-comunidad .private-live-chat{position:relative;top:auto;height:58vh;min-height:380px}
 }
 @media(max-width:560px){
-  .private-live-heading{border-radius:15px}
-  .private-live-heading .live-heading-actions{width:100%;justify-content:flex-start}
-  .private-live-heading .badge{font-size:.68rem}
-  .private-live-stage{padding:8px}
-  .private-live-video-wrap{min-height:205px;border-radius:10px}
-  .private-live-video-wrap #liveGuestVideo{right:8px;bottom:8px;width:36%}
-  .private-live-chat{border-radius:15px}
-  .live-control-btn{flex:1 1 calc(50% - 8px);min-width:0}
+  #live-comunidad .private-live-heading{padding:17px;border-radius:15px}
+  #live-comunidad .private-live-heading .title-gold{font-size:2rem}
+  #live-comunidad .live-heading-actions{width:100%;justify-content:space-between}
+  #live-comunidad .private-live-layout{gap:13px}
+  #live-comunidad .private-live-stage{padding:9px}
+  #live-comunidad .private-live-video-wrap{min-height:220px;border-radius:12px}
+  #live-comunidad .private-live-video-wrap #liveGuestVideo{right:8px;bottom:8px;width:min(34%,145px)}
+  #live-comunidad .private-live-chat{height:58vh;min-height:360px;border-radius:15px}
+  #live-comunidad .private-live-reactions{gap:3px;padding:8px 5px}
+  #live-comunidad .private-live-reactions button{min-width:0;flex:1;padding:7px 3px}
+  #live-comunidad .private-live-chat-form{gap:6px}
+  #live-comunidad .private-live-chat-form .btn{padding:9px 11px}
 }
 
 </style>
@@ -3360,10 +3360,9 @@ function audio(kind='message') { try { const ctx=new (window.AudioContext||windo
     document.querySelectorAll('[data-auth-nav]').forEach(a=>a.hidden=!logged);
     const adminRole=isAdmin();
     document.querySelectorAll('[data-admin-only]').forEach(el=>{
-      const canSeeAdminControl=logged&&adminRole;
-      el.hidden=!canSeeAdminControl;
-      el.setAttribute('aria-hidden',String(!canSeeAdminControl));
-      if('tabIndex' in el)el.tabIndex=canSeeAdminControl?0:-1;
+      const allowed=logged&&adminRole;
+      el.hidden=!allowed;
+      el.setAttribute('aria-hidden',String(!allowed));
     });
     const communityLive=$('communityLiveStatus');
     if(communityLive&&state.user)communityLive.textContent='Conectado como '+(state.profile?.full_name||'miembro')+'. Esperando una transmisión.';
@@ -3398,23 +3397,21 @@ if($('emailVerificationForm'))$('emailVerificationForm').addEventListener('submi
 if($('resendEmailOtp'))$('resendEmailOtp').addEventListener('click',async()=>{if(!otpPendingEmail||Date.now()<otpResendAt)return;feedback('otpFeedback','Solicitando un código nuevo…');const {error}=await supabase.auth.resend({type:'signup',email:otpPendingEmail});if(error)return feedback('otpFeedback',error.message,true);otpExpiresAt=Date.now()+180000;otpResendAt=Date.now()+60000;$('emailOtpCode').value='';feedback('otpFeedback','Enviamos un código nuevo. El código anterior deja de ser válido.');otpStartClock();});
 if($('backToRegister'))$('backToRegister').addEventListener('click',returnToRegister);
 if($('logoutBtn'))$('logoutBtn').addEventListener('click',async()=>{
-  if(!configured)return;
-  const logoutButton=$('logoutBtn');
-  if(logoutButton){logoutButton.disabled=true;logoutButton.setAttribute('aria-busy','true');}
-  try{
-    // La sesión se cierra solo después de detener y anunciar el fin del Live.
-    await liveCloseSession();
-    await supabase.auth.signOut();
-    state.user=null;state.profile=null;state.role='guest';
-    window.SHADDAI_AUTH.user=null;window.SHADDAI_AUTH.role='guest';
-    setAuthUI();go('inicio');
-  }catch(err){
-    console.error('No se pudo completar el cierre seguro de sesión:',err);
-    feedback('adminLiveRoomFeedback','No se pudo cerrar correctamente la transmisión. Inténtalo de nuevo.',true);
-  }finally{
-    if(logoutButton){logoutButton.disabled=false;logoutButton.removeAttribute('aria-busy');}
-  }
-});
+   if(!configured||!state.user)return;
+   const button=$('logoutBtn');if(button)button.disabled=true;
+   try{
+     // Cerrar y anunciar el fin del Live antes de invalidar la sesión del administrador.
+     await liveCloseSession();
+     const {error}=await supabase.auth.signOut();
+     if(error)throw error;
+     state.user=null;state.profile=null;state.role='guest';
+     window.SHADDAI_AUTH.user=null;window.SHADDAI_AUTH.role='guest';
+     setAuthUI();go('inicio');
+   }catch(err){
+     console.error('No se pudo cerrar la sesión correctamente:',err);
+     feedback('profileFeedback','No se pudo cerrar la sesión: '+(err.message||'Inténtelo de nuevo.'),true);
+   }finally{if(button)button.disabled=false;}
+ });
 if($('profileForm'))$('profileForm').addEventListener('submit',async e=>{e.preventDefault();if(!configured||!state.user)return;const patch={full_name:$('profileName').value.trim(),bio:$('profileBio').value.trim()};const {error}=await supabase.from('profiles').update(patch).eq('id',state.user.id);feedback('profileFeedback',error?error.message:'Perfil actualizado.',!!error);if(!error)await loadProfile();});
 if($('avatarUpload'))$('avatarUpload').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file||!configured||!state.user)return;if(!file.type.startsWith('image/'))return feedback('profileFeedback','Seleccione una imagen válida.',true);if(file.size>5*1024*1024)return feedback('profileFeedback','La foto debe pesar menos de 5 MB.',true);const path=`${state.user.id}/${Date.now()}-${file.name.replace(/[^a-z0-9._-]/gi,'_')}`;const {error:upErr}=await supabase.storage.from('avatars').upload(path,file,{upsert:true});if(upErr)return feedback('profileFeedback',upErr.message,true);const {data}=supabase.storage.from('avatars').getPublicUrl(path);const {error}=await supabase.from('profiles').update({avatar_url:data.publicUrl}).eq('id',state.user.id);feedback('profileFeedback',error?error.message:'Foto actualizada.',!!error);if(!error)await loadProfile();});
 if($('postMedia'))$('postMedia').addEventListener('change',e=>say('postFileName',e.target.files?.[0]?.name||'No se ha seleccionado archivo'));
@@ -3524,49 +3521,55 @@ async function liveStartBroadcast(){
   }catch(err){feedback('adminLiveFeedback','No se pudo iniciar la transmisión: '+err.message,true);feedback('adminLiveRoomFeedback','No se pudo iniciar la transmisión: '+err.message,true);}
 }
 async function liveStopBroadcast(){
-  const adminId=state.user?.id||null;
-  // Primero avisamos a todos los espectadores; después apagamos los dispositivos.
+  // Notificar primero a los espectadores; esperar el envío antes de retirar el canal.
+  liveIsBroadcasting=false;livePaused=false;liveMicMuted=false;
   if(liveChannel){
     await Promise.allSettled([
-      liveSend('live-status',{active:false,admin:adminId,ended_at:new Date().toISOString()}),
-      liveSend('live-chat-reset',{at:Date.now()})
+      liveChannel.send({type:'broadcast',event:'live-status',payload:{active:false,admin:state.user?.id}}),
+      liveChannel.send({type:'broadcast',event:'live-chat-reset',payload:{at:Date.now()}})
     ]);
   }
-  liveIsBroadcasting=false;livePaused=false;liveMicMuted=false;liveClearChat();liveGuestId=null;
-  liveGuestStream?.getTracks().forEach(t=>t.stop());liveGuestStream=null;
-  const guestStage=$('liveGuestVideo');if(guestStage){guestStage.pause();guestStage.srcObject=null;guestStage.hidden=true;}
+  liveClearChat();liveGuestId=null;
+  if(liveGuestStream){liveGuestStream.getTracks().forEach(t=>t.stop());liveGuestStream=null;}
+  const guestStage=$('liveGuestVideo');if(guestStage){guestStage.srcObject=null;guestStage.hidden=true;}
   if(liveScreenStream){liveScreenStream.getTracks().forEach(t=>t.stop());liveScreenStream=null;}
-  for(const pc of livePeers.values())pc.close();livePeers.clear();
+  for(const pc of livePeers.values()){try{pc.close();}catch(e){}}livePeers.clear();livePendingIce.clear();
   state.localStream?.getTracks().forEach(t=>t.stop());state.localStream=null;
-  const preview=$('adminCameraPreview');if(preview){preview.pause();preview.srcObject=null;}
-  const stage=$('communityLiveVideo');if(stage){stage.pause();stage.srcObject=null;stage.muted=false;}
+  const preview=$('adminCameraPreview');if(preview){preview.pause?.();preview.srcObject=null;}
+  const stage=$('communityLiveVideo');if(stage){stage.pause?.();stage.srcObject=null;stage.muted=false;}
   if($('privateLivePlaceholder'))$('privateLivePlaceholder').hidden=false;
   if($('startAdminLive'))$('startAdminLive').disabled=false;if($('stopAdminLive'))$('stopAdminLive').disabled=true;
   if($('startAdminLiveRoom'))$('startAdminLiveRoom').disabled=false;if($('stopAdminLiveRoom'))$('stopAdminLiveRoom').disabled=true;
+  if($('shareScreenLiveRoom'))$('shareScreenLiveRoom').textContent='Compartir pantalla';
   liveSetStatus(false);liveSetAdminControls(false);
   if($('pauseAdminLiveRoom'))$('pauseAdminLiveRoom').textContent='Pausar Live';
   if($('muteAdminLiveRoom'))$('muteAdminLiveRoom').textContent='Silenciar micrófono';
-  if($('shareScreenLiveRoom'))$('shareScreenLiveRoom').textContent='Compartir pantalla';
-  feedback('adminLiveFeedback','Transmisión finalizada. Cámara y micrófono apagados.');
+  feedback('adminLiveFeedback','Transmisión finalizada.');
   feedback('adminLiveRoomFeedback','La transmisión ha finalizado. El chat se ha reiniciado.');
 }
 async function liveCloseSession(){
-  // Cualquier sesión abandona la sala; si el anfitrión sale, finaliza el Live global.
-  if(isAdmin()&&(liveIsBroadcasting||state.localStream)){
-    await liveStopBroadcast();
-  }else{
+  const closingAdmin=isAdmin();
+  // El administrador siempre anuncia el Live como inactivo antes de cerrar su sesión.
+  if(closingAdmin)await liveStopBroadcast();
+  else{
     liveGuestStream?.getTracks().forEach(t=>t.stop());liveGuestStream=null;
-    if(liveScreenStream){liveScreenStream.getTracks().forEach(t=>t.stop());liveScreenStream=null;}
-    for(const pc of livePeers.values())pc.close();livePeers.clear();
-    const guest=$('liveGuestVideo');if(guest){guest.pause();guest.srcObject=null;guest.hidden=true;}
-    const video=$('communityLiveVideo');if(video){video.pause();video.srcObject=null;}
+    liveScreenStream?.getTracks().forEach(t=>t.stop());liveScreenStream=null;
+    for(const pc of livePeers.values()){try{pc.close();}catch(e){}}livePeers.clear();livePendingIce.clear();
+    state.localStream?.getTracks().forEach(t=>t.stop());state.localStream=null;
+    const preview=$('adminCameraPreview');if(preview){preview.pause?.();preview.srcObject=null;}
+    const stage=$('communityLiveVideo');if(stage){stage.pause?.();stage.srcObject=null;}
+    const guest=$('liveGuestVideo');if(guest){guest.pause?.();guest.srcObject=null;guest.hidden=true;}
   }
+  // Enviar un último estado inactivo mientras el canal aún existe y luego retirarlo.
   if(liveChannel){
+    if(closingAdmin)await Promise.allSettled([
+      liveChannel.send({type:'broadcast',event:'live-status',payload:{active:false,admin:state.user?.id}}),
+      liveChannel.send({type:'broadcast',event:'live-chat-reset',payload:{at:Date.now()}})
+    ]);
     try{await liveChannel.untrack();}catch(e){}
-    try{await supabase.removeChannel(liveChannel);}catch(e){}
-    liveChannel=null;
+    try{await supabase.removeChannel(liveChannel);}catch(e){console.warn('No se pudo retirar el canal Live:',e);}
   }
-  liveJoined=false;liveReady=null;
+  liveChannel=null;liveJoined=false;liveReady=null;liveIsBroadcasting=false;
 }
 async function liveJoin(){
   if(!configured||!state.user||liveJoined)return;
