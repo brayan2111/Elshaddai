@@ -1266,8 +1266,8 @@ button,a,.btn{touch-action:manipulation}
     <a href="#login" data-go="login" data-nav="login" data-public-nav>Iniciar sesión</a>
     <a href="#registro" data-go="registro" data-nav="registro" data-public-nav>Registro</a>
     <!-- Navegación privada: cuatro accesos, tanto para miembros como administradores -->
-    <a href="#comunidad" data-go="comunidad" data-nav="comunidad" data-auth-nav hidden>Comunidad</a>
     <a href="#admin" data-go="admin" data-nav="admin" data-admin-only hidden>Panel administrativo</a>
+    <a href="#comunidad" data-go="comunidad" data-nav="comunidad" data-auth-nav hidden>Comunidad</a>
     <a href="#live-comunidad" data-go="live-comunidad" data-nav="live-comunidad" data-auth-nav hidden><i class="dot" id="navDot" hidden></i>Live</a>
     <a href="#biblioteca" data-go="biblioteca" data-nav="biblioteca" data-auth-nav hidden>Biblioteca</a>
     <a href="#musica" data-go="musica" data-nav="musica" data-auth-nav hidden>Música</a>
@@ -1953,8 +1953,11 @@ button,a,.btn{touch-action:manipulation}
 <section id="mensajes" class="view private-view">
   <div class="messages-page"><div class="messages-heading"><p class="kicker">Conversaciones privadas</p><h1 class="title-gold">Mensajes</h1><p class="muted">El chat entre miembros se habilita cuando ambos se siguen. La administración puede conversar con cualquier miembro.</p></div><div class="messages-layout panel"><aside class="conversation-list"><h2 class="h2">Conversaciones</h2><label class="chat-user-search-label" for="chatUserSearch">Buscar personas</label><input id="chatUserSearch" type="search" placeholder="Escribe un nombre o usuario…" autocomplete="off"><div id="chatSearchResults" class="chat-search-results" aria-live="polite"></div><div id="conversationList"><p class="muted">Sus conversaciones aparecerán aquí.</p></div></aside><section class="direct-chat"><div class="direct-chat-head"><div class="dm-contact"><img id="directChatAvatar" src="logo.jpeg" alt="Foto del contacto"><div><b id="directChatName">Seleccione una conversación</b><small id="directChatUsername" class="muted"></small></div></div><span id="directChatPresence" class="muted"></span></div><div id="directMessages" class="direct-messages"><p class="empty-state">Elija a una persona para comenzar.</p></div><div id="typingIndicator" class="typing-indicator" aria-live="polite"></div>
 <div id="streakPanel" class="streak-panel" hidden><div class="streak-hero"><div class="streak-character" aria-label="Personaje de la racha"><svg viewBox="0 0 120 140" role="img" aria-hidden="true"><defs><linearGradient id="flameGradient" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#ff6b19"/><stop offset=".55" stop-color="#ff9d24"/><stop offset="1" stop-color="#ffe16b"/></linearGradient></defs><path class="flame-body" d="M61 8C68 28 93 35 92 67c0 25-14 43-33 43S25 94 27 69c1-16 11-27 17-40 3 13 10 17 17 20C63 34 59 22 61 8Z"/><path class="flame-inner" d="M60 65c12 11 16 22 9 34-3 5-8 8-13 7-10-2-13-13-8-22 3-6 9-10 12-19Z"/><path class="flame-arm" d="M29 73 12 62M91 73l17-12"/><circle cx="48" cy="68" r="4.5" class="flame-eye"/><circle cx="72" cy="68" r="4.5" class="flame-eye"/><path d="M52 83q8 9 16 0" class="flame-mouth"/><path d="M48 108l-8 15m32-15 8 15" class="flame-limb"/><path d="M32 125q8 7 15 0m25 0q8 7 15 0" class="flame-foot"/></svg></div><div class="streak-copy"><small class="streak-kicker">CONEXIÓN DIARIA</small><b id="streakTitle">Nuestra racha</b><small id="streakStatus">Invita a esta persona para comenzar.</small><div class="streak-count"><strong id="streakDays">0</strong><span>días 🔥</span></div></div></div><div class="streak-actions"><button class="tool" id="streakInviteBtn" type="button">Invitar a racha</button><button class="tool" id="streakAcceptBtn" type="button" hidden>Aceptar invitación</button><button class="tool" id="streakRenameBtn" type="button" hidden>✎ Editar nombre</button><button class="tool" id="streakRecoverBtn" type="button" hidden>Recuperar racha</button><small id="streakLives" class="muted">5 oportunidades mensuales</small></div><div class="streak-name-editor" id="streakNameEditor" hidden><input id="streakNameInput" maxlength="30" placeholder="Ej.: Amigos en la fe"><button type="button" class="btn gold sm" id="streakSaveName">Guardar nombre</button><button type="button" class="tool" id="streakCancelName">Cancelar</button></div></div>
-<div class="chat-sticker-wrap"><button class="tool" id="chatStickerToggle" type="button" aria-expanded="false">☺ Stickers</button><div id="chatStickerPicker" class="chat-sticker-picker" hidden><div class="sticker-picker-head"><b>Stickers animados</b><label class="sticker-upload-btn">＋ Añadir sticker<input id="chatStickerUpload" type="file" accept="image/webp,image/gif,image/png,image/jpeg" hidden></label></div><p class="muted">Elige un sticker animado WebP o GIF desde tu dispositivo.</p><div id="chatStickerPreview" class="sticker-preview"><span class="muted">Tus stickers aparecerán aquí.</span></div></div></div>
-<form id="directMessageForm" class="direct-message-form"><input id="directMessageInput" maxlength="4000" placeholder="Escriba un mensaje…" autocomplete="off" disabled><button class="btn gold" type="submit" disabled>Enviar</button></form><p class="receipt-legend"><span>✓</span> Enviado <span>✓✓</span> Entregado <span class="blue">✓✓</span> Visto</p></section></div></div>
+<div class="dm-emoji-panel" id="dmEmojiPanel" hidden><div class="dm-panel-head"><b>Emojis</b><button type="button" class="dm-panel-close" data-close-dm-panel aria-label="Cerrar">✕</button></div><div class="dm-emoji-grid" id="dmEmojiGrid"></div></div>
+<div class="dm-attach-panel" id="dmAttachPanel" hidden><div class="dm-panel-head"><b>Compartir archivos</b><button type="button" class="dm-panel-close" data-close-dm-panel aria-label="Cerrar">✕</button></div><p>Selecciona una foto, vídeo, GIF o archivo de tu dispositivo.</p><div class="dm-attach-actions"><label>📷 Cámara<input id="dmCameraInput" type="file" accept="image/*" capture="environment" hidden></label><label>🖼 Galería<input id="dmGalleryInput" type="file" accept="image/*,video/*" hidden></label><label>GIF<input id="dmGifInput" type="file" accept="image/gif,image/webp" hidden></label><label>📎 Archivo<input id="dmFileInput" type="file" hidden></label></div></div>
+<div class="dm-sticker-panel" id="chatStickerPicker" hidden><div class="dm-panel-head"><b>Stickers</b><label class="sticker-upload-btn">＋ Añadir<input id="chatStickerUpload" type="file" accept="image/webp,image/gif,image/png,image/jpeg" hidden></label><button type="button" class="dm-panel-close" data-close-dm-panel aria-label="Cerrar">✕</button></div><p>Elige un sticker o añade uno propio. Los GIF conservan su animación.</p><div id="chatStickerPreview" class="sticker-preview"><button type="button" data-chat-sticker="🙏">🙏</button><button type="button" data-chat-sticker="❤️">❤️</button><button type="button" data-chat-sticker="😊">😊</button><button type="button" data-chat-sticker="🙌">🙌</button><button type="button" data-chat-sticker="😂">😂</button><button type="button" data-chat-sticker="🕊️">🕊️</button><button type="button" data-chat-sticker="✨">✨</button><button type="button" data-chat-sticker="👏">👏</button></div></div>
+<form id="directMessageForm" class="direct-message-form"><div class="dm-composer-tools"><button type="button" id="dmEmojiToggle" aria-label="Emojis" title="Emojis">☺</button><button type="button" id="dmStickerToggle" aria-label="Stickers" title="Stickers">▣</button><button type="button" id="dmAttachToggle" aria-label="Adjuntar" title="Adjuntar foto, vídeo o archivo">＋</button></div><input id="directMessageInput" maxlength="4000" placeholder="Mensaje" autocomplete="off" disabled><button type="button" id="dmRecordButton" class="dm-record-btn" aria-label="Grabar audio" title="Grabar audio" disabled>🎙</button><button class="dm-send-btn" type="submit" aria-label="Enviar mensaje" title="Enviar" disabled>➤</button></form><p id="dmRecordStatus" class="dm-record-status" hidden></p><p class="receipt-legend"><span>✓</span> Enviado <span>✓✓</span> Entregado <span class="blue">✓✓</span> Visto</p>
+<input id="dmHiddenMediaInput" type="file" accept="image/*,video/*,audio/*" hidden></section></div></div>
 </section>
 
 <section id="admin" class="view private-view admin-view" data-admin-only hidden>
@@ -3407,6 +3410,7 @@ function audio(kind='message') { try { const ctx=new (window.AudioContext||windo
     const logged=!!state.user;
     document.querySelectorAll('[data-public-nav]').forEach(a=>a.hidden=logged);
     document.querySelectorAll('[data-auth-nav]').forEach(a=>a.hidden=!logged);
+    document.querySelectorAll('[data-admin-only]').forEach(el=>{if(el.matches('a'))el.hidden=!(logged&&adminRole);});
     const adminRole=isAdmin();
     document.querySelectorAll('[data-admin-only]').forEach(el=>{
       const allowed=logged&&adminRole;
@@ -3598,8 +3602,18 @@ async function openDM(otherId,otherName){
  if(!conv){const r=await supabase.from('direct_conversations').insert({user_one:one,user_two:two}).select().single();conv=r.data;error=r.error;}
  if(error||!conv)return alert('No se pudo crear la conversación: '+(error?.message||'No se recibió la conversación.'));
  state.activeConversation=conv.id;state.otherUser=otherId;
- $('directMessageInput').disabled=false;$('directMessageForm').querySelector('button').disabled=false;
+ $('directMessageInput').disabled=false;$('directMessageForm').querySelector('button[type=submit]').disabled=false;if($('dmRecordButton'))$('dmRecordButton').disabled=false;
  go('mensajes');await loadDM();subscribeDM();await loadConversationStreak();await refreshUnreadChatCount();
+}
+function renderDirectMessage(m){
+ const mine=m.sender_id===state.user?.id, type=m.content_type||'text', body=String(m.body||'');
+ const ticks=m.read_at?'<span class="receipt blue" title="Visto">✓✓</span>':(m.delivered_at?'<span class="receipt" title="Entregado">✓✓</span>':'<span class="receipt" title="Enviado">✓</span>');
+ let content=esc(body);
+ if(['sticker','image','gif'].includes(type))content=body.startsWith('http')?`<img class="dm-media-image" src="${esc(body)}" alt="${type==='sticker'?'Sticker':type==='gif'?'GIF':'Imagen'}" loading="lazy">`:esc(body);
+ else if(type==='video')content=`<video class="dm-media-video" src="${esc(body)}" controls playsinline preload="metadata"></video>`;
+ else if(type==='audio')content=`<audio class="dm-media-audio" src="${esc(body)}" controls preload="metadata"></audio>`;
+ else if(type==='file')content=`<a class="dm-file-link" href="${esc(body)}" target="_blank" rel="noopener">📎 Abrir archivo adjunto</a>`;
+ return `<div class="dm-bubble ${mine?'mine':''} ${type==='sticker'?'sticker-message':''} ${type!=='text'?'dm-bubble-media':''}">${content}<small>${new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})} ${mine?ticks:''}</small></div>`;
 }
 let dmLoading=false;
 async function loadDM(){
@@ -3609,11 +3623,7 @@ async function loadDM(){
   const {data,error}=await supabase.from('direct_messages').select('*').eq('conversation_id',conversationId).order('created_at',{ascending:true});
   if(error){console.error('Error al cargar mensajes:',error);const el=$('directMessages');if(el)el.innerHTML=`<p class="empty-state">No se pudieron cargar los mensajes: ${esc(error.message)}</p>`;return;}
   const el=$('directMessages');if(!el)return;
-  el.innerHTML=(data||[]).map(m=>{
-   const mine=m.sender_id===state.user.id;
-   const ticks=m.read_at?'<span class="receipt blue" title="Visto">✓✓</span>':(m.delivered_at?'<span class="receipt" title="Entregado">✓✓</span>':'<span class="receipt" title="Enviado">✓</span>');
-   return `<div class="dm-bubble ${mine?'mine':''} ${m.content_type==='sticker'?'sticker-message':''}">${m.content_type==='sticker'?(String(m.body).startsWith('http')?`<img src="${esc(m.body)}" alt="Sticker" loading="lazy">`:esc(m.body)):esc(m.body)}<small>${new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})} ${mine?ticks:''}</small></div>`;
-  }).join('')||'<p class="empty-state">Salude para iniciar la conversación.</p>';
+  el.innerHTML=(data||[]).map(renderDirectMessage).join('')||'<p class="empty-state">Salude para iniciar la conversación.</p>';
   el.scrollTop=el.scrollHeight;
   // Al abrir la conversación, los mensajes recibidos quedan entregados y leídos.
   const pending=(data||[]).filter(m=>m.sender_id!==state.user.id&&(!m.delivered_at||!m.read_at));
@@ -3623,18 +3633,60 @@ async function loadDM(){
    if(updateError)console.error('No se pudieron actualizar las confirmaciones del chat. Revisa RLS y permisos de direct_messages:',updateError);
    else{
     const {data:updated,error:reloadError}=await supabase.from('direct_messages').select('*').eq('conversation_id',conversationId).order('created_at',{ascending:true});
-    if(!reloadError&&state.activeConversation===conversationId){el.innerHTML=(updated||[]).map(m=>{const mine=m.sender_id===state.user.id;const ticks=m.read_at?'<span class="receipt blue" title="Visto">✓✓</span>':(m.delivered_at?'<span class="receipt" title="Entregado">✓✓</span>':'<span class="receipt" title="Enviado">✓</span>');return `<div class="dm-bubble ${mine?'mine':''} ${m.content_type==='sticker'?'sticker-message':''}">${m.content_type==='sticker'?(String(m.body).startsWith('http')?`<img src="${esc(m.body)}" alt="Sticker" loading="lazy">`:esc(m.body)):esc(m.body)}<small>${new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})} ${mine?ticks:''}</small></div>`;}).join('');el.scrollTop=el.scrollHeight;}
+    if(!reloadError&&state.activeConversation===conversationId){el.innerHTML=(updated||[]).map(renderDirectMessage).join('');el.scrollTop=el.scrollHeight;}
    }
   }
  }finally{dmLoading=false;refreshUnreadChatCount();}
 }
 function subscribeDM(){if(state.channel)supabase.removeChannel(state.channel);state.channel=supabase.channel('dm-'+state.activeConversation,{config:{presence:{key:state.user.id}}}).on('presence',{event:'sync'},()=>{const ps=state.channel.presenceState();state.presence=new Set(Object.keys(ps));loadDM();}).on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_messages',filter:'conversation_id=eq.'+state.activeConversation},payload=>{if(payload.new.sender_id!==state.user.id)audio('message');loadDM();loadConversationStreak();}).on('postgres_changes',{event:'UPDATE',schema:'public',table:'direct_messages',filter:'conversation_id=eq.'+state.activeConversation},()=>loadDM()).on('broadcast',{event:'typing'},payload=>{say('typingIndicator','Escribiendo…');clearTimeout(state.typingTimer);state.typingTimer=setTimeout(()=>say('typingIndicator',''),1800);}).subscribe(async status=>{if(status==='SUBSCRIBED')await state.channel.track({user_id:state.user.id,online_at:new Date().toISOString()});});}
-if($('directMessageForm'))$('directMessageForm').addEventListener('submit',async e=>{e.preventDefault();const body=$('directMessageInput').value.trim();if(!body||!state.activeConversation)return;const {error}=await supabase.from('direct_messages').insert({conversation_id:state.activeConversation,sender_id:state.user.id,body});if(error)return alert(error.message);$('directMessageInput').value='';await loadDM();await loadConversationStreak();});
+async function sendDirectMessage(body,contentType='text'){
+ if(!body||!state.activeConversation||!state.user)return;
+ const {error}=await supabase.from('direct_messages').insert({conversation_id:state.activeConversation,sender_id:state.user.id,body,content_type:contentType});
+ if(error){alert('No se pudo enviar el mensaje: '+error.message);return false;}
+ await loadDM();await loadConversationStreak();return true;
+}
+if($('directMessageForm'))$('directMessageForm').addEventListener('submit',async e=>{e.preventDefault();const input=$('directMessageInput'),body=input.value.trim();if(!body)return;if(await sendDirectMessage(body,'text'))input.value='';});
 if($('directMessageInput'))$('directMessageInput').addEventListener('input',()=>{const now=Date.now();if(state.channel&&now-(state.lastTyping||0)>1400){state.lastTyping=now;state.channel.send({type:'broadcast',event:'typing',payload:{name:state.profile?.full_name||'Alguien'}});}});
 
-// Stickers animados y rachas de conversación. La invitación debe aceptarse antes de contar días.
-const stickerToggle=$('chatStickerToggle');
-if(stickerToggle)stickerToggle.addEventListener('click',()=>{const panel=$('chatStickerPicker');panel.hidden=!panel.hidden;stickerToggle.setAttribute('aria-expanded',String(!panel.hidden));});
+// Compositor multimedia tipo WhatsApp: emojis, cámara, galería, GIF, archivos y notas de voz.
+const closeDmPanels=()=>['dmEmojiPanel','dmAttachPanel','chatStickerPicker'].forEach(id=>{const p=$(id);if(p)p.hidden=true;});
+const emojiList=['😀','😃','😄','😁','😆','😅','😂','🤣','😊','😍','🥰','😘','😉','😇','🙂','🙌','👏','🙏','❤️','💖','💕','🔥','✨','🌹','🕊️','✝️','📖','🎵','👍','🤗','😭','😎','💯','🎉','🤍','💪'];
+if($('dmEmojiGrid'))$('dmEmojiGrid').innerHTML=emojiList.map(x=>`<button type="button" data-dm-emoji="${x}">${x}</button>`).join('');
+function toggleDmPanel(id){const panel=$(id),wasOpen=panel&&!panel.hidden;closeDmPanels();if(panel)panel.hidden=wasOpen;}
+$('dmEmojiToggle')?.addEventListener('click',()=>toggleDmPanel('dmEmojiPanel'));
+$('dmStickerToggle')?.addEventListener('click',()=>toggleDmPanel('chatStickerPicker'));
+$('dmAttachToggle')?.addEventListener('click',()=>toggleDmPanel('dmAttachPanel'));
+document.addEventListener('click',e=>{if(e.target.closest('[data-close-dm-panel]'))closeDmPanels();const b=e.target.closest('[data-dm-emoji]');if(b){const input=$('directMessageInput');if(input){input.value+=b.dataset.dmEmoji;input.focus();}closeDmPanels();}});
+async function uploadAndSendDMFile(file,forcedType=null){
+ if(!file||!state.user||!state.activeConversation)return;
+ if(file.size>50*1024*1024)return alert('El archivo no puede superar 50 MB.');
+ const type=forcedType||(file.type==='image/gif'?'gif':file.type.startsWith('image/')?'image':file.type.startsWith('video/')?'video':file.type.startsWith('audio/')?'audio':'file');
+ const safe=(file.name||('archivo-'+Date.now())).replace(/[^a-zA-Z0-9._-]/g,'_');
+ const path=`${state.user.id}/${state.activeConversation}/${Date.now()}-${safe}`;
+ const {error:uploadError}=await supabase.storage.from('chat-media').upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});
+ if(uploadError)return alert('No se pudo subir el archivo. Comprueba que exista el bucket público chat-media y sus permisos: '+uploadError.message);
+ const {data}=supabase.storage.from('chat-media').getPublicUrl(path);
+ if(await sendDirectMessage(data.publicUrl,type))closeDmPanels();
+}
+[['dmCameraInput',null],['dmGalleryInput',null],['dmGifInput','gif'],['dmFileInput',null]].forEach(([id,type])=>$(id)?.addEventListener('change',async e=>{const file=e.target.files?.[0];e.target.value='';await uploadAndSendDMFile(file,type);}));
+if($('chatStickerUpload'))$('chatStickerUpload').addEventListener('change',async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;if(!/^image\/(webp|gif|png|jpeg)$/.test(file.type))return alert('Usa un sticker WebP, GIF, PNG o JPEG.');await uploadAndSendDMFile(file,'sticker');});
+let dmRecorder=null,dmRecordChunks=[],dmRecordStream=null;
+$('dmRecordButton')?.addEventListener('click',async()=>{
+ const button=$('dmRecordButton'),status=$('dmRecordStatus');
+ if(dmRecorder&&dmRecorder.state==='recording'){dmRecorder.stop();button.classList.remove('recording');button.textContent='🎙';return;}
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return alert('Tu navegador no permite grabar audio. Actualiza el navegador o usa HTTPS.');
+ try{
+  dmRecordStream=await navigator.mediaDevices.getUserMedia({audio:true});dmRecordChunks=[];
+  const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(x=>MediaRecorder.isTypeSupported?.(x));
+  dmRecorder=new MediaRecorder(dmRecordStream,mime?{mimeType:mime}:undefined);
+  dmRecorder.ondataavailable=e=>{if(e.data.size)dmRecordChunks.push(e.data);};
+  dmRecorder.onstop=async()=>{dmRecordStream?.getTracks().forEach(t=>t.stop());dmRecordStream=null;status.hidden=true;const blob=new Blob(dmRecordChunks,{type:dmRecorder.mimeType||'audio/webm'});if(blob.size)await uploadAndSendDMFile(new File([blob],`nota-de-voz-${Date.now()}.webm`,{type:blob.type}),'audio');};
+  dmRecorder.start();button.classList.add('recording');button.textContent='■';status.hidden=false;status.textContent='Grabando audio… pulsa ■ para enviar';
+ }catch(err){alert('No se pudo acceder al micrófono: '+err.message);}
+});
+// Stickers rápidos y rachas de conversación.
+const stickerToggle=$('dmStickerToggle');
+if(stickerToggle)stickerToggle.addEventListener('click',()=>toggleDmPanel('chatStickerPicker'));
 document.addEventListener('click',async e=>{
  const sticker=e.target.closest('[data-chat-sticker]');
  if(sticker&&state.activeConversation&&state.user){
@@ -3645,7 +3697,7 @@ document.addEventListener('click',async e=>{
  const saved=e.target.closest('[data-send-uploaded-sticker]');
  if(saved&&state.activeConversation&&state.user){const url=saved.dataset.sendUploadedSticker;const {error}=await supabase.from('direct_messages').insert({conversation_id:state.activeConversation,sender_id:state.user.id,body:url,content_type:'sticker'});if(error){alert('No se pudo enviar el sticker: '+error.message);return;} $('chatStickerPicker').hidden=true;await loadDM();}
 });
-if($('chatStickerUpload'))$('chatStickerUpload').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file||!state.user||!state.activeConversation)return alert('Abre una conversación antes de añadir un sticker.');if(!/^image\/(webp|gif|png|jpeg)$/.test(file.type))return alert('Usa un sticker WebP, GIF, PNG o JPEG.');if(file.size>5*1024*1024)return alert('El sticker debe pesar menos de 5 MB.');const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const path=`${state.user.id}/${Date.now()}-${safe}`;const {error:upErr}=await supabase.storage.from('chat-stickers').upload(path,file,{upsert:false,contentType:file.type});if(upErr)return alert('No se pudo subir el sticker. Crea el bucket público chat-stickers y permite subir archivos a usuarios autenticados. Detalle: '+upErr.message);const {data}=supabase.storage.from('chat-stickers').getPublicUrl(path);const url=data.publicUrl;const {error}=await supabase.from('direct_messages').insert({conversation_id:state.activeConversation,sender_id:state.user.id,body:url,content_type:'sticker'});if(error)return alert('El sticker se subió, pero no se pudo enviar: '+error.message);e.target.value='';$('chatStickerPicker').hidden=true;await loadDM();});
+
 async function loadConversationStreak(){
  const panel=$('streakPanel');if(!panel||!state.activeConversation||!state.user||!configured){if(panel)panel.hidden=true;return;}
  panel.hidden=false;
@@ -3915,6 +3967,34 @@ window.SHADDAI_LIVE={join:liveJoin,start:liveStartBroadcast,stop:liveStopBroadca
 window.SHADDAI_APP={refreshSession,loadFeed,loadMembers,loadConversations,openDM};
 for(const id of ['comunidad','mensajes','admin']){const el=$(id);if(el)new MutationObserver(()=>{if(el.classList.contains('active')&&state.user){if(id==='comunidad'){loadFeed();loadMembers();}if(id==='mensajes')loadConversations();if(id==='admin')loadAdmin();}}).observe(el,{attributes:true,attributeFilter:['class']});}
 </script>
+
+
+<style id="shaddai-mobile-chat-navigation-fixes">
+/* Navegación: los elementos privados conservan el orden correcto por rol. */
+.top{min-width:0;gap:12px}.top-account-actions{flex:0 0 auto}.top-logout-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 14px;border:1px solid rgba(198,167,107,.38);border-radius:10px;background:#142338;color:#e0c18a;font-weight:800;white-space:nowrap}.top-logout-btn span:first-child{font-size:1.1rem}.top-logout-btn:disabled{opacity:.55}
+#nav a[hidden],[data-admin-only][hidden],[data-auth-nav][hidden],[data-public-nav][hidden]{display:none!important}
+@media(max-width:860px){.top{display:flex;align-items:center;flex-wrap:nowrap;padding:8px 10px}.brand{flex:1 1 auto;min-width:0}.brand span{display:flex}.top-account-actions{margin-left:0;flex:0 0 auto}.top-logout-btn{min-height:40px;padding:7px 9px;font-size:.76rem;gap:5px}.top-logout-btn span:last-child{display:inline!important}.menu-btn{flex:0 0 42px;width:42px;height:42px}#nav{top:64px;max-height:calc(100dvh - 72px);overflow-y:auto;padding-bottom:24px}#nav a{width:100%;text-align:left}.view{min-width:0}}
+@media(max-width:420px){.brand img{width:34px;height:34px}.brand b{font-size:.85rem}.brand small{font-size:.48rem}.top-logout-btn{font-size:.7rem;padding:6px 7px}.menu-btn{width:38px;flex-basis:38px}}
+/* Sala Live: vídeo panorámico, sin recorte ni desbordamiento en teléfonos. */
+#live-comunidad .private-live-layout{grid-template-columns:minmax(0,1.7fr) minmax(280px,.8fr)}
+#live-comunidad .private-live-video-wrap{width:100%;aspect-ratio:16/9;min-height:0;height:auto;max-height:72dvh;overflow:hidden}
+#live-comunidad .private-live-video-wrap video{width:100%;height:100%;max-height:72dvh;object-fit:contain;background:#02060b}
+#live-comunidad .private-live-video-wrap #liveGuestVideo{width:min(28%,210px);height:auto;aspect-ratio:16/9;object-fit:cover}
+@media(max-width:900px){#live-comunidad .private-live-layout{grid-template-columns:minmax(0,1fr)}#live-comunidad .private-live-video-wrap{max-height:62dvh}#live-comunidad .private-live-video-wrap video{max-height:62dvh}}
+@media(max-width:560px){#live-comunidad .private-live-video-wrap{aspect-ratio:4/3;max-height:52dvh;min-height:0}#live-comunidad .private-live-video-wrap video{max-height:52dvh;object-fit:contain}#live-comunidad .private-live-video-wrap #liveGuestVideo{width:32%;right:8px;bottom:8px}}
+/* Compositor privado, compacto y táctil. */
+.dm-emoji-panel,.dm-attach-panel,.dm-sticker-panel{padding:12px 14px;border-top:1px solid var(--line);background:#0c1724}
+.dm-emoji-panel[hidden],.dm-attach-panel[hidden],.dm-sticker-panel[hidden]{display:none!important}
+.dm-panel-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}.dm-panel-head b{color:#e0c18a}.dm-panel-close{margin-left:auto;border:0;background:transparent;color:#b9c7d3;padding:7px 10px;font-size:1rem}
+.dm-emoji-grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px;max-height:170px;overflow:auto}.dm-emoji-grid button{border:0;border-radius:9px;background:#17283a;padding:7px 2px;font-size:1.35rem}
+.dm-attach-panel p,.dm-sticker-panel p{font-size:.8rem;color:#aebbc8;margin:0 0 10px}.dm-attach-actions{display:flex;gap:8px;flex-wrap:wrap}.dm-attach-actions label,.sticker-upload-btn{display:inline-flex;align-items:center;justify-content:center;padding:10px 13px;border:1px solid rgba(130,185,184,.3);border-radius:10px;background:#17283a;color:#dce8ee;font-size:.82rem;font-weight:700;cursor:pointer}
+.dm-sticker-panel .sticker-preview{grid-template-columns:repeat(6,minmax(0,1fr));max-height:180px;overflow:auto}.dm-sticker-panel .sticker-preview button{display:grid;place-items:center;min-height:55px;font-size:1.8rem;background:#17283a;border:1px solid rgba(169,193,210,.12)}
+.direct-message-form{display:flex;align-items:center;gap:7px;padding:10px;border-top:1px solid var(--line);background:#0b1420}.dm-composer-tools{display:flex;align-items:center;gap:4px}.dm-composer-tools button,.dm-record-btn,.dm-send-btn{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border:0;border-radius:50%;background:#17283a;color:#c9d8e3;font-size:1.2rem;cursor:pointer}.direct-message-form input{height:42px;border-radius:22px!important;padding:10px 14px!important;color:#f2f5f7!important}.dm-record-btn{background:#1a5148;color:#d9fff2}.dm-record-btn.recording{background:#a82d42;color:white;animation:dmPulse .9s infinite}.dm-send-btn{background:#148f6b;color:white;font-size:1.3rem}.dm-record-status{padding:7px 14px;margin:0;color:#ffb9c1;font-size:.8rem;background:#24141c}.dm-record-status[hidden]{display:none}
+.dm-bubble-media{width:fit-content;max-width:min(84%,520px)}.dm-media-image{display:block;width:auto;max-width:min(100%,340px);max-height:340px;object-fit:contain;border-radius:10px}.dm-media-video{display:block;width:min(100%,360px);max-height:340px;border-radius:10px;background:#000}.dm-media-audio{display:block;width:min(100%,290px);max-width:100%}.dm-file-link{color:#b9d7d7;text-decoration:underline}.dm-bubble.sticker-message{max-width:220px}.dm-bubble.sticker-message .dm-media-image{max-width:170px;max-height:170px}.dm-bubble small{overflow-wrap:normal}
+@keyframes dmPulse{50%{box-shadow:0 0 0 6px rgba(217,75,85,.18)}}
+@media(max-width:850px){.messages-layout{grid-template-columns:minmax(0,1fr);min-height:0}.conversation-list{border-right:0;border-bottom:1px solid var(--line);max-height:240px;overflow:auto}.direct-chat{min-height:65dvh;height:65dvh}.direct-messages{padding:12px}.direct-message-form{gap:5px;padding:8px}.dm-composer-tools button,.dm-record-btn,.dm-send-btn{width:34px;height:34px;flex-basis:34px}.direct-message-form input{min-width:0;font-size:16px!important}.dm-emoji-grid{grid-template-columns:repeat(7,minmax(0,1fr))}}
+@media(max-width:420px){.dm-composer-tools{gap:2px}.dm-composer-tools button,.dm-record-btn,.dm-send-btn{width:31px;height:31px;flex-basis:31px;font-size:1rem}.direct-message-form{gap:4px}.dm-attach-actions label{flex:1 1 40%;padding:9px 7px}.dm-sticker-panel .sticker-preview{grid-template-columns:repeat(4,minmax(0,1fr))}.dm-bubble{max-width:88%}}
+</style>
 
 </body>
 </html>
