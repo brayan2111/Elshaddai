@@ -2723,7 +2723,8 @@ button,a,.btn{touch-action:manipulation}
     if (!VIEWS.includes(v)) v = 'inicio';
     const logged = !!window.SHADDAI_AUTH?.user;
     const role = String(window.SHADDAI_AUTH?.role || 'guest').trim().toLowerCase();
-    const isAdmin = ['admin','administrator','administrador','superadmin','owner'].includes(role) || window.SHADDAI_AUTH?.profile?.is_admin === true || window.SHADDAI_AUTH?.user?.app_metadata?.role === 'admin' ;
+    const adminEmail = 'shadday148@gmail.com';
+    const isAdmin = ['admin','administrator','administrador','superadmin','owner'].includes(role) || window.SHADDAI_AUTH?.profile?.is_admin === true || window.SHADDAI_AUTH?.user?.app_metadata?.role === 'admin' || String(window.SHADDAI_AUTH?.user?.email || '').trim().toLowerCase() === adminEmail;
     const privateViews = ['comunidad','perfil','mensajes','admin','live-comunidad'];
     if (v === 'vivo') v = logged ? 'live-comunidad' : 'login';
     if (privateViews.includes(v) && !logged) v = 'login';
@@ -3405,7 +3406,8 @@ const livePeers = new Map(), livePendingIce = new Map();
 let liveChannel = null, liveJoined = false, liveIsBroadcasting = false, liveReady = null, livePaused=false, liveMicMuted=false, liveScreenStream=null, liveGuestStream=null, liveGuestId=null;
 const liveSend = (event,payload) => liveChannel?.send({type:'broadcast',event,payload});
 const ADMIN_ROLES = ['admin','administrator','administrador','superadmin','owner'];
-const isAdmin = () => ADMIN_ROLES.includes(String(state.role||'').trim().toLowerCase()) || state.profile?.is_admin === true || state.user?.app_metadata?.role === 'admin';
+const ADMIN_EMAILS = ['shadday148@gmail.com'];
+const isAdmin = () => ADMIN_ROLES.includes(String(state.role||'').trim().toLowerCase()) || state.profile?.is_admin === true || state.user?.app_metadata?.role === 'admin' || ADMIN_EMAILS.includes(String(state.user?.email||'').trim().toLowerCase());
 window.SHADDAI_AUTH = state;
 const needConfig = () => { alert('Para activar esta función primero conectaremos el proyecto con Supabase.'); };
 function feedback(id,msg,isError=false){const el=$(id);if(el){el.textContent=msg;el.style.color=isError?'#ff9b9b':'var(--cyan-hi)';}}
@@ -3428,7 +3430,7 @@ function audio(kind='message') { try { const ctx=new (window.AudioContext||windo
     const brand=document.querySelector('.brand');
     if(brand){brand.setAttribute('aria-label',logged?(state.role==='admin'?'Inicio de administración':'Inicio de comunidad'):'Ir al inicio');}
   }
-async function loadProfile(){if(!state.user)return;const {data,error}=await supabase.from('profiles').select('*').eq('id',state.user.id).maybeSingle();if(error)console.error('No se pudo leer el perfil; se comprobará el rol de la sesión:',error);state.profile=data||{id:state.user.id,full_name:state.user.user_metadata?.full_name||'Miembro',username:state.user.user_metadata?.username||'',role:'member'};const roleCandidates=[state.profile.role,state.user.app_metadata?.role];state.role=roleCandidates.some(r=>ADMIN_ROLES.includes(String(r||'').trim().toLowerCase()))||state.profile.is_admin===true?'admin':String(state.profile.role||'member').trim().toLowerCase();window.SHADDAI_AUTH.role=state.role;const rawFull=String(state.profile.full_name||'').trim();const full=state.role==='admin'&&(!rawFull||/^(miembro|member)$/i.test(rawFull))?'Administrador':(rawFull||'Miembro');['composerName','adminName'].forEach(id=>say(id,full));['profileName','regName'].forEach(id=>{if($(id)&&id==='profileName')$(id).value=full;});if($('profileUsername'))$('profileUsername').value=state.profile.username||'';if($('profileBio'))$('profileBio').value=state.profile.bio||'';const avatar=state.profile.avatar_url||'logo.jpeg';['profileAvatar','composerAvatar','adminAvatar'].forEach(id=>{if($(id))$(id).src=avatar;});setAuthUI();if(isAdmin())loadAdmin();}
+async function loadProfile(){if(!state.user)return;const {data,error}=await supabase.from('profiles').select('*').eq('id',state.user.id).maybeSingle();if(error)console.error('No se pudo leer el perfil; se comprobará el rol de la sesión:',error);state.profile=data||{id:state.user.id,full_name:state.user.user_metadata?.full_name||'Miembro',username:state.user.user_metadata?.username||'',role:'member'};const roleCandidates=[state.profile.role,state.user.app_metadata?.role];const emailIsAdmin=ADMIN_EMAILS.includes(String(state.user.email||'').trim().toLowerCase());state.role=emailIsAdmin||roleCandidates.some(r=>ADMIN_ROLES.includes(String(r||'').trim().toLowerCase()))||state.profile.is_admin===true?'admin':String(state.profile.role||'member').trim().toLowerCase();if(emailIsAdmin)state.profile={...state.profile,role:'admin',is_admin:true};window.SHADDAI_AUTH.role=state.role;const rawFull=String(state.profile.full_name||'').trim();const full=state.role==='admin'&&(!rawFull||/^(miembro|member)$/i.test(rawFull))?'Administrador':(rawFull||'Miembro');['composerName','adminName'].forEach(id=>say(id,full));['profileName','regName'].forEach(id=>{if($(id)&&id==='profileName')$(id).value=full;});if($('profileUsername'))$('profileUsername').value=state.profile.username||'';if($('profileBio'))$('profileBio').value=state.profile.bio||'';const avatar=state.profile.avatar_url||'logo.jpeg';['profileAvatar','composerAvatar','adminAvatar'].forEach(id=>{if($(id))$(id).src=avatar;});setAuthUI();if(isAdmin())loadAdmin();}
 // Reglas claras y controles para mostrar/ocultar contraseñas.
 function passwordRuleMessage(value){
  const checks=[
