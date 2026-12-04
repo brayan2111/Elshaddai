@@ -3417,7 +3417,7 @@ function audio(kind='message') { try { const ctx=new (window.AudioContext||windo
     const logged=!!state.user;
     document.querySelectorAll('[data-public-nav]').forEach(a=>a.hidden=logged);
     document.querySelectorAll('[data-auth-nav]').forEach(a=>a.hidden=!logged);
-    document.querySelectorAll('[data-admin-only]').forEach(el=>{if(el.matches('a'))el.hidden=!(logged&&adminRole);});
+    // Determinar el rol ANTES de utilizarlo: evita ReferenceError por TDZ.
     const adminRole=isAdmin();
     document.querySelectorAll('[data-admin-only]').forEach(el=>{
       const allowed=logged&&adminRole;
