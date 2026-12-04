@@ -3399,6 +3399,11 @@ const $ = id => document.getElementById(id);
 const say = (id,msg) => { const el=$(id); if(el) el.textContent=msg; };
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const state = { user:null, profile:null, role:'guest', channel:null, presenceChannel:null, notificationChannel:null, activeConversation:null, otherUser:null, typingTimer:null, localStream:null, liveRoom:null, presence:new Set(), onlineUsers:new Set(), unreadChatCount:0, pendingPostCount:0 };
+// Las variables de Live se inicializan antes de registrar acciones de sesión.
+// Así cerrar sesión no puede acceder a ellas durante la inicialización asíncrona.
+const livePeers = new Map(), livePendingIce = new Map();
+let liveChannel = null, liveJoined = false, liveIsBroadcasting = false, liveReady = null, livePaused=false, liveMicMuted=false, liveScreenStream=null, liveGuestStream=null, liveGuestId=null;
+const liveSend = (event,payload) => liveChannel?.send({type:'broadcast',event,payload});
 const ADMIN_ROLES = ['admin','administrator','administrador','superadmin','owner'];
 const isAdmin = () => ADMIN_ROLES.includes(String(state.role||'').trim().toLowerCase()) || state.profile?.is_admin === true || state.user?.app_metadata?.role === 'admin';
 window.SHADDAI_AUTH = state;
@@ -3819,9 +3824,7 @@ if(supabase&&state.user){subscribeSocialNotifications();state.presenceChannel=su
 supabase?.auth.onAuthStateChange(async(_event,session)=>{state.user=session?.user||null;window.SHADDAI_AUTH.user=state.user;if(state.user){await loadProfile();subscribeSocialNotifications();}else{if(state.notificationChannel)supabase.removeChannel(state.notificationChannel);state.notificationChannel=null;state.profile=null;state.role='guest';window.SHADDAI_AUTH.role='guest';setAuthUI();}});
 
 // Sala Live WebRTC + chat/reacciones en tiempo real mediante Supabase Realtime.
-const livePeers = new Map(), livePendingIce = new Map();
-let liveChannel = null, liveJoined = false, liveIsBroadcasting = false, liveReady = null, livePaused=false, liveMicMuted=false, liveScreenStream=null, liveGuestStream=null, liveGuestId=null;
-const liveSend = (event,payload) => liveChannel?.send({type:'broadcast',event,payload});
+
 function liveClearChat(){const box=$('privateLiveMessages');if(box)box.innerHTML='<p class="empty-state">Los mensajes aparecerán aquí.</p>'; }
 function liveSetAdminControls(active){['pauseAdminLiveRoom','muteAdminLiveRoom','shareScreenLiveRoom'].forEach(id=>{if($(id))$(id).disabled=!active;});if($('startAdminLiveRoom'))$('startAdminLiveRoom').disabled=!!active;if($('stopAdminLiveRoom'))$('stopAdminLiveRoom').disabled=!active;if($('adminLiveIdleActions'))$('adminLiveIdleActions').hidden=!!active;if($('adminLiveActiveActions'))$('adminLiveActiveActions').hidden=!active;if($('liveParticipantsPanel'))$('liveParticipantsPanel').hidden=!active;}
 function liveRefreshParticipants(){const box=$('liveAdminParticipants');if(!box||!isAdmin()||!liveChannel)return;const all=liveChannel.presenceState();const rows=[];for(const [key,entries] of Object.entries(all)){if(key===state.user?.id)continue;const entry=entries?.[0]||{};const name=entry.name||'Miembro';const isGuest=key===liveGuestId;rows.push(`<div class="live-admin-participant"><span>${esc(name)}${isGuest?' · En Live':''}</span>${liveIsBroadcasting?(isGuest?`<button class="btn ghost sm" data-live-demote="${esc(key)}">Retirar</button>`:(!liveGuestId?`<button class="btn gold sm" data-live-promote="${esc(key)}">Invitar al Live</button>`:'<small>En espera</small>')):''}</div>`);}box.innerHTML=rows.join('')||'<span class="muted">No hay espectadores conectados todavía.</span>';}
