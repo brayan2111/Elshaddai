@@ -1490,11 +1490,15 @@ button,a,.btn{touch-action:manipulation}
         <div class="consulta-reader-head">
           <h3 id="consultaCurrentTitle">Biblia Amplificada</h3>
           <div class="consulta-actions">
+            <label class="consulta-search-label" for="consultaPdfSearch">Buscar en este PDF</label>
+            <input id="consultaPdfSearch" class="consulta-pdf-search" type="search" placeholder="Escribe una palabra o frase…" autocomplete="off">
+            <button class="btn ghost sm" id="consultaPdfFind" type="button">Buscar</button>
+            <span id="consultaPdfSearchStatus" class="consulta-search-status" role="status" aria-live="polite"></span>
             <a class="btn gold sm" id="consultaNewTab" href="Biblia_Amplificada.pdf" target="_blank" rel="noopener">Abrir aparte ↗</a>
             <a class="btn ghost sm" id="consultaDownload" href="Biblia_Amplificada.pdf" download>Descargar PDF ↓</a>
           </div>
         </div>
-        <iframe class="consulta-frame" id="consultaFrame" title="Lector de literatura en PDF" src="Biblia_Amplificada.pdf#toolbar=1&amp;navpanes=1&amp;scrollbar=1&amp;view=FitH" allow="fullscreen" loading="eager"></iframe>
+        <div class="consulta-frame consulta-pdf-stage" id="consultaPdfViewer" aria-label="Visor del documento PDF"><div class="consulta-pdf-loading">Preparando el documento…</div></div>
       </div>
     </div>
   </div>
@@ -1986,7 +1990,7 @@ button,a,.btn{touch-action:manipulation}
     </div>
     <div class="private-live-layout">
       <div class="private-live-stage panel">
-        <div class="private-live-video-wrap"><video id="communityLiveVideo" autoplay playsinline controls></video><video id="liveGuestVideo" autoplay playsinline muted hidden></video><div id="privateLivePlaceholder" class="private-live-placeholder"><span>📹</span><b>La transmisión aparecerá aquí</b><small>Cuando el administrador inicie el live, podrá verlo en esta pantalla.</small></div></div>
+        <div class="private-live-video-wrap"><video id="communityLiveVideo" autoplay playsinline webkit-playsinline controls></video><video id="liveGuestVideo" autoplay playsinline webkit-playsinline muted hidden></video><div id="privateLivePlaceholder" class="private-live-placeholder"><span>📹</span><b>La transmisión aparecerá aquí</b><small>Cuando el administrador inicie el live, podrá verlo en esta pantalla.</small></div></div>
         <div class="private-live-stage-foot"><span>🔴 Transmisión en vivo</span><span id="privateLiveViewers">0 conectados</span></div>
       </div>
       <aside class="private-live-chat panel"><div class="private-live-chat-head"><div><b>Chat en vivo</b><small>Converse con la comunidad</small></div><span>💬</span></div>
@@ -2916,18 +2920,16 @@ button,a,.btn{touch-action:manipulation}
   /* ---------- Oración ---------- */
   function prayerText() {
     const n = $('#pName').value.trim(), t = $('#pText').value.trim();
-    return 'Petición de oración - Fundación El Shaddai\nNombre: ' + n + '\nPetición: ' + t;
+    return '╔══════════════════════════════╗\n       FUNDACIÓN EL SHADDAI\n          PETICIÓN DE ORACIÓN\n╚══════════════════════════════╝\n\nCon fe y esperanza, comparto esta petición para que sea presentada en oración.\n\n✉️ Nombre: ' + n + '\n\n🙏 Mi petición:\n' + t + '\n\nCon gratitud y confianza en Dios,\nUn miembro de la familia El Shaddai.\n\n“Clama a mí, y yo te responderé.” — Jeremías 33:3';
   }
   $('#prayerForm').addEventListener('submit', e => {
     e.preventDefault();
-    if (!C.WHATSAPP) { $('#pMsg').textContent = 'El WhatsApp de la iglesia aún no está configurado. Use la opción de correo o contáctenos desde la sección Contacto.'; return; }
-    window.open('https://wa.me/' + C.WHATSAPP.replace(/\D/g, '') + '?text=' + encodeURIComponent(prayerText()), '_blank', 'noopener');
+    window.open('https://wa.me/584264145673?text=' + encodeURIComponent(prayerText()), '_blank', 'noopener,noreferrer');
     $('#pMsg').textContent = 'Gracias. Estaremos orando por usted. 🙏';
   });
   $('#pMail').addEventListener('click', () => {
     const f = $('#prayerForm'); if (!f.reportValidity()) return;
-    if (!C.EMAIL) { $('#pMsg').textContent = 'El correo de la iglesia aún no está configurado.'; return; }
-    location.href = 'mailto:' + C.EMAIL + '?subject=' + encodeURIComponent('Petición de oración') + '&body=' + encodeURIComponent(prayerText());
+    location.href = 'mailto:shadday148@gmail.com?subject=' + encodeURIComponent('Petición de oración | Fundación El Shaddai') + '&body=' + encodeURIComponent(prayerText());
     $('#pMsg').textContent = 'Gracias. Estaremos orando por usted. 🙏';
   });
 
@@ -3028,7 +3030,8 @@ button,a,.btn{touch-action:manipulation}
   if (/[?&]ajuste/.test(location.search)) $('#logoAnim').classList.add('debug');
 
   buildStickers(); paintSchedule(); paintContact(); paintVideos(); paintMinisterios(); paintLiveState(); setStatus('local');
-  go(location.hash.slice(1) || 'inicio', false);
+  window.__SHADDAI_REQUESTED_VIEW = location.hash.slice(1) || 'inicio';
+  go(window.__SHADDAI_REQUESTED_VIEW, false);
   window.addEventListener('load', () => window.scrollTo(0, 0));
 })();
 
@@ -3138,28 +3141,141 @@ button,a,.btn{touch-action:manipulation}
 <script>
 /* ===== Lectores de Literatura y Biblioteca: cada sección controla su propio visor ===== */
 (function () {
-  document.querySelectorAll('.consulta-section').forEach(section => {
+  const sections = document.querySelectorAll('.consulta-section');
+  sections.forEach(section => {
     const reader = section.querySelector('.consulta-reader');
-    const frame = reader?.querySelector('.consulta-frame');
-    const title = reader?.querySelector('[id$="CurrentTitle"]');
-    const open = reader?.querySelector('[id$="NewTab"]');
-    const download = reader?.querySelector('[id$="Download"]');
+    const stage = reader?.querySelector('#consultaPdfViewer');
+    const title = reader?.querySelector('#consultaCurrentTitle');
+    const open = reader?.querySelector('#consultaNewTab');
+    const download = reader?.querySelector('#consultaDownload');
+    const search = reader?.querySelector('#consultaPdfSearch');
+    const find = reader?.querySelector('#consultaPdfFind');
+    const status = reader?.querySelector('#consultaPdfSearchStatus');
     const buttons = Array.from(section.querySelectorAll('.consulta-open'));
-    if (!reader || !frame || !buttons.length) return;
-
-    function openBook(button, shouldScroll) {
-      const file = button.dataset.pdf;
-      const name = button.dataset.title;
+    if (!reader || !stage || !buttons.length) return;
+    let pdfjs = null, pdfDoc = null, pageTextCache = new Map();
+    const rendered = new Set();
+    async function loadPdfEngine() {
+      if (pdfjs) return pdfjs;
+      pdfjs = await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs');
+      pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs';
+      return pdfjs;
+    }
+    function sayStatus(message) { if (status) status.textContent = message; }
+    function cleanText(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+    async function pageText(pageNo) {
+      if (pageTextCache.has(pageNo)) return pageTextCache.get(pageNo);
+      const page = await pdfDoc.getPage(pageNo);
+      const content = await page.getTextContent();
+      const value = content.items.map(item => item.str || '').join(' ');
+      pageTextCache.set(pageNo, value);
+      return value;
+    }
+    async function renderPage(pageNo, highlightTerm = '') {
+      const holder = stage.querySelector('.consulta-pdf-page[data-pdf-page="' + pageNo + '"] .consulta-pdf-page-content');
+      if (!holder) return;
+      const page = await pdfDoc.getPage(pageNo);
+      const base = page.getViewport({ scale: 1 });
+      const available = Math.max(320, stage.clientWidth - 34);
+      const scale = Math.min(1.5, available / base.width);
+      const viewport = page.getViewport({ scale });
+      holder.style.width = viewport.width + 'px';
+      holder.style.height = viewport.height + 'px';
+      holder.replaceChildren();
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d', { alpha: false });
+      const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.floor(viewport.width * ratio);
+      canvas.height = Math.floor(viewport.height * ratio);
+      canvas.style.width = viewport.width + 'px';
+      canvas.style.height = viewport.height + 'px';
+      holder.appendChild(canvas);
+      await page.render({ canvasContext: context, viewport, transform: ratio !== 1 ? [ratio,0,0,ratio,0,0] : null }).promise;
+      const term = cleanText(highlightTerm);
+      if (term) {
+        const content = await page.getTextContent();
+        const overlay = document.createElement('div');
+        overlay.className = 'consulta-pdf-highlights';
+        overlay.style.width = viewport.width + 'px';
+        overlay.style.height = viewport.height + 'px';
+        for (const item of content.items) {
+          if (!item.str || !cleanText(item.str).includes(term)) continue;
+          const tx = pdfjs.Util.transform(viewport.transform, item.transform);
+          const fontHeight = Math.hypot(tx[2], tx[3]);
+          const mark = document.createElement('span');
+          mark.className = 'consulta-pdf-mark';
+          mark.style.left = tx[4] + 'px';
+          mark.style.top = (tx[5] - fontHeight) + 'px';
+          mark.style.width = Math.max(8, item.width * scale) + 'px';
+          mark.style.height = Math.max(8, fontHeight * 1.18) + 'px';
+          overlay.appendChild(mark);
+        }
+        holder.appendChild(overlay);
+      }
+      rendered.add(pageNo);
+    }
+    async function buildPageList() {
+      stage.innerHTML = '';
+      rendered.clear();
+      for (let i = 1; i <= pdfDoc.numPages; i++) {
+        const page = document.createElement('section');
+        page.className = 'consulta-pdf-page';
+        page.dataset.pdfPage = String(i);
+        page.innerHTML = '<small>Página ' + i + '</small><div class="consulta-pdf-page-content"></div>';
+        stage.appendChild(page);
+      }
+      if ('IntersectionObserver' in window) {
+        const observer = new IntersectionObserver(entries => {
+          entries.forEach(entry => {
+            if (!entry.isIntersecting) return;
+            const pageNo = Number(entry.target.dataset.pdfPage);
+            if (!rendered.has(pageNo)) renderPage(pageNo).catch(err => console.warn('PDF page render', err));
+          });
+        }, { root: stage, rootMargin: '500px 0px' });
+        stage.querySelectorAll('.consulta-pdf-page').forEach(el => observer.observe(el));
+      } else {
+        await renderPage(1);
+      }
+      await renderPage(1);
+    }
+    async function openBook(button, shouldScroll) {
+      const file = button.dataset.pdf, name = button.dataset.title;
       if (!file) return;
-      frame.src = file + '#toolbar=1&navpanes=1&scrollbar=1&view=FitH';
       if (title) title.textContent = name;
       if (open) open.href = file;
       if (download) download.href = file;
       buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+      stage.innerHTML = '<div class="consulta-pdf-loading">Abriendo ' + name.replace(/[<>]/g, '') + '…</div>';
+      pageTextCache = new Map();
+      try {
+        await loadPdfEngine();
+        pdfDoc = await pdfjs.getDocument({ url: file, withCredentials: false }).promise;
+        await buildPageList();
+        sayStatus('Documento listo · ' + pdfDoc.numPages + ' páginas');
+      } catch (error) {
+        stage.innerHTML = '<div class="consulta-pdf-loading">No se pudo abrir el PDF. Comprueba que el archivo exista junto a index.html.<br><small>' + String(error.message || error).replace(/[<>]/g, '') + '</small><p><a href="' + file + '" target="_blank" rel="noopener">Abrir PDF aparte ↗</a></p></div>';
+        sayStatus('No se pudo cargar el documento.');
+      }
       if (shouldScroll) reader.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-
+    async function searchPdf() {
+      const term = search?.value.trim() || '';
+      if (!term) { sayStatus('Escribe una palabra o frase para buscar.'); search?.focus(); return; }
+      if (!pdfDoc) return sayStatus('Espera a que termine de abrir el documento.');
+      sayStatus('Buscando “' + term + '”…');
+      const normalized = cleanText(term), matches = [];
+      for (let i = 1; i <= pdfDoc.numPages; i++) {
+        if (cleanText(await pageText(i)).includes(normalized)) matches.push(i);
+      }
+      if (!matches.length) { sayStatus('No se encontró “' + term + '” en este documento.'); return; }
+      const first = matches[0];
+      await renderPage(first, term);
+      stage.querySelector('.consulta-pdf-page[data-pdf-page="' + first + '"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      sayStatus('Se encontró en ' + matches.length + ' página(s). Primera coincidencia: página ' + first + '.');
+    }
     buttons.forEach(button => button.addEventListener('click', () => openBook(button, true)));
+    find?.addEventListener('click', searchPdf);
+    search?.addEventListener('keydown', event => { if (event.key === 'Enter') searchPdf(); });
     const first = buttons.find(button => button.dataset.pdf === 'Biblia_Amplificada.pdf') || buttons[0];
     openBook(first, false);
   });
@@ -3467,7 +3583,7 @@ function installPasswordToggles(){
 }
 installPasswordToggles();
 async function refreshSession(){if(!configured){say('loginFeedback','Pendiente de conexión: falta la URL y la clave pública de Supabase.');say('registerFeedback','Pendiente de conexión: falta la URL y la clave pública de Supabase.');return;}const {data:{session}}=await supabase.auth.getSession();state.user=session?.user||null;window.SHADDAI_AUTH.user=state.user;if(state.user){await loadProfile();}else{state.profile=null;state.role='guest';setAuthUI();}}
-if($('loginForm'))$('loginForm').addEventListener('submit',async e=>{e.preventDefault();if(!configured)return feedback('loginFeedback','Primero debemos conectar Supabase.',true);if(!$('loginEmail').value.trim())return feedback('loginFeedback','Escribe el correo electrónico registrado.',true);if(!$('loginPassword').value)return feedback('loginFeedback','Escribe tu contraseña. Si no la recuerdas, usa «¿Olvidaste tu contraseña?».',true);feedback('loginFeedback','Verificando correo y contraseña…');const {data,error}=await supabase.auth.signInWithPassword({email:$('loginEmail').value.trim(),password:$('loginPassword').value});if(error)return feedback('loginFeedback',/invalid login credentials/i.test(error.message)?'El correo o la contraseña no son correctos. Verifica los datos o recupera tu contraseña.':error.message,true);state.user=data.user;window.SHADDAI_AUTH.user=state.user;await loadProfile();feedback('loginFeedback','Sesión iniciada correctamente.');go(state.role==='admin'?'admin':'comunidad');});
+if($('loginForm'))$('loginForm').addEventListener('submit',async e=>{e.preventDefault();if(!configured)return feedback('loginFeedback','Primero debemos conectar Supabase.',true);if(!$('loginEmail').value.trim())return feedback('loginFeedback','Escribe el correo electrónico registrado.',true);if(!$('loginPassword').value)return feedback('loginFeedback','Escribe tu contraseña. Si no la recuerdas, usa «¿Olvidaste tu contraseña?».',true);feedback('loginFeedback','Verificando correo y contraseña…');const {data,error}=await supabase.auth.signInWithPassword({email:$('loginEmail').value.trim(),password:$('loginPassword').value});if(error)return feedback('loginFeedback',/invalid login credentials/i.test(error.message)?'El correo o la contraseña no son correctos. Verifica los datos o recupera tu contraseña.':error.message,true);state.user=data.user;window.SHADDAI_AUTH.user=state.user;await loadProfile();feedback('loginFeedback','Sesión iniciada correctamente. Si la cuenta ya está abierta en otro dispositivo, se cerrará este acceso y aparecerá el aviso correspondiente.');go(state.role==='admin'?'admin':'comunidad');});
 
 const forgotForms=['loginForm','forgotEmailForm','forgotOtpForm','newPasswordForm'];
 let recoveryEmail='',recoveryVerified=false;
@@ -3813,17 +3929,80 @@ function notifyBrowser(title,body){try{if(document.hidden&&'Notification'in wind
 function subscribeSocialNotifications(){
  if(!configured||!state.user)return;if(state.notificationChannel)supabase.removeChannel(state.notificationChannel);
  state.notificationChannel=supabase.channel('social-notifications-'+state.user.id)
- .on('postgres_changes',{event:'INSERT',schema:'public',table:'community_posts'},payload=>{if(isAdmin()&&payload.new.status==='pending'){audio('notify');state.pendingPostCount=(state.pendingPostCount||0)+1;const b=$('adminPendingBadge');if(b){b.hidden=false;b.textContent=state.pendingPostCount+' por aprobar';}say('adminPendingNotice','¡Nueva publicación pendiente de aprobación!');notifyBrowser('El Shaddai · Nueva publicación','Hay una publicación esperando tu aprobación.');if($('admin')?.classList.contains('active'))loadAdmin();}})
- .on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_messages'},payload=>{if(payload.new.sender_id===state.user.id)return;refreshUnreadChatCount();if(payload.new.conversation_id!==state.activeConversation){audio('message');notifyBrowser('El Shaddai · Nuevo mensaje','Tienes un mensaje privado nuevo.');} })
- .on('postgres_changes',{event:'INSERT',schema:'public',table:'community_comments'},payload=>{if(payload.new.author_id!==state.user.id&&$('comunidad')?.classList.contains('active'))loadFeed();})
+ .on('postgres_changes',{event:'*',schema:'public',table:'community_posts'},payload=>{
+   if($('comunidad')?.classList.contains('active'))loadFeed();
+   if($('admin')?.classList.contains('active'))loadAdmin();
+   if(isAdmin()&&payload.eventType==='INSERT'&&payload.new?.status==='pending'){audio('notify');state.pendingPostCount=(state.pendingPostCount||0)+1;const b=$('adminPendingBadge');if(b){b.hidden=false;b.textContent=state.pendingPostCount+' por aprobar';}say('adminPendingNotice','¡Nueva publicación pendiente de aprobación!');notifyBrowser('El Shaddai · Nueva publicación','Hay una publicación esperando tu aprobación.');}
+ })
+ .on('postgres_changes',{event:'*',schema:'public',table:'direct_messages'},payload=>{if(payload.new?.sender_id===state.user.id)return;refreshUnreadChatCount();if(payload.new?.conversation_id===state.activeConversation)loadDM();else if(payload.new?.conversation_id){audio('message');notifyBrowser('El Shaddai · Nuevo mensaje','Tienes un mensaje privado nuevo.');} })
+ .on('postgres_changes',{event:'*',schema:'public',table:'community_comments'},payload=>{if($('comunidad')?.classList.contains('active'))loadFeed();})
  .on('postgres_changes',{event:'*',schema:'public',table:'conversation_streaks'},payload=>{if(payload.new?.conversation_id===state.activeConversation){loadConversationStreak();if(payload.new?.invited_by!==state.user.id){audio('notify');notifyBrowser('El Shaddai · Invitación de racha','Te han invitado a iniciar una racha de conversación.');}}})
  .subscribe();refreshUnreadChatCount();
 }
 // Los controles de cámara y transmisión se enlazan con la sala WebRTC más abajo.
 // Captura inicial y eventos realtime
 await refreshSession();
-if(supabase&&state.user){subscribeSocialNotifications();state.presenceChannel=supabase.channel('shaddai-online',{config:{presence:{key:state.user.id}}}).on('presence',{event:'sync'},()=>{state.onlineUsers=new Set(Object.keys(state.presenceChannel.presenceState()));if(state.activeConversation)loadDM();}).subscribe(async status=>{if(status==='SUBSCRIBED')await state.presenceChannel.track({user_id:state.user.id,online_at:new Date().toISOString()});});}
-supabase?.auth.onAuthStateChange(async(_event,session)=>{state.user=session?.user||null;window.SHADDAI_AUTH.user=state.user;if(state.user){await loadProfile();subscribeSocialNotifications();}else{if(state.notificationChannel)supabase.removeChannel(state.notificationChannel);state.notificationChannel=null;state.profile=null;state.role='guest';window.SHADDAI_AUTH.role='guest';setAuthUI();}});
+if(state.user){go(window.__SHADDAI_REQUESTED_VIEW||'comunidad');}
+if(supabase&&state.user){
+ subscribeSocialNotifications();
+ const shaddaiClientKey=(()=>{let k='shaddai-client-session';try{let v=localStorage.getItem(k);if(!v){v=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2));localStorage.setItem(k,v);}return v;}catch(e){return String(Date.now())+'-'+Math.random().toString(36).slice(2);}})();
+ state.presenceChannel=supabase.channel('shaddai-online',{config:{presence:{key:state.user.id+':'+shaddaiClientKey}}})
+ .on('presence',{event:'sync'},async()=>{
+   const presence=state.presenceChannel.presenceState(),keys=Object.keys(presence);
+   state.onlineUsers=new Set(keys.map(k=>k.split(':')[0]));
+   const otherSession=keys.some(k=>k.startsWith(state.user.id+':')&&!k.endsWith(':'+shaddaiClientKey));
+   if(otherSession&&!window.__SHADDAI_SESSION_CONFLICT){
+     window.__SHADDAI_SESSION_CONFLICT=true;
+     alert('Tu cuenta está siendo utilizada en otro dispositivo o navegador. Cierra sesión allí e intenta de nuevo.');
+     await supabase.auth.signOut();
+     return;
+   }
+   if(state.activeConversation)loadDM();
+ })
+ .subscribe(async status=>{
+   if(status==='SUBSCRIBED'){
+     const before=state.presenceChannel.presenceState();
+     const occupied=Object.keys(before).some(k=>k.startsWith(state.user.id+':')&&!k.endsWith(':'+shaddaiClientKey));
+     if(occupied){window.__SHADDAI_SESSION_CONFLICT=true;alert('Tu cuenta está siendo utilizada en otro dispositivo o navegador. Cierra sesión allí e intenta de nuevo.');await supabase.auth.signOut();return;}
+     await state.presenceChannel.track({user_id:state.user.id,client_key:shaddaiClientKey,online_at:new Date().toISOString()});
+   }
+ });
+}
+supabase?.auth.onAuthStateChange(async(event,session)=>{
+ if(event==='INITIAL_SESSION'&&!session){
+   const check=await supabase.auth.getSession();
+   if(check.data?.session)return;
+ }
+ if(!session&&state.user&&event!=='SIGNED_OUT'&&event!=='USER_DELETED')return;
+ state.user=session?.user||null;window.SHADDAI_AUTH.user=state.user;
+ if(state.user){
+   await loadProfile();subscribeSocialNotifications();
+   if(!state.presenceChannel){
+     const clientKey=(()=>{try{let v=localStorage.getItem('shaddai-client-session');if(!v){v=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2));localStorage.setItem('shaddai-client-session',v);}return v;}catch(e){return String(Date.now())+'-'+Math.random().toString(36).slice(2);}})();
+     state.presenceChannel=supabase.channel('shaddai-online',{config:{presence:{key:state.user.id+':'+clientKey}}})
+       .on('presence',{event:'sync'},async()=>{
+         const keys=Object.keys(state.presenceChannel.presenceState());
+         if(keys.some(k=>k.startsWith(state.user.id+':')&&!k.endsWith(':'+clientKey))&&!window.__SHADDAI_SESSION_CONFLICT){
+           window.__SHADDAI_SESSION_CONFLICT=true;
+           alert('Tu cuenta está siendo utilizada en otro dispositivo o navegador. Cierra sesión allí e intenta de nuevo.');
+           await supabase.auth.signOut();
+         }
+       })
+       .subscribe(async status=>{
+         if(status==='SUBSCRIBED'){
+           const occupied=Object.keys(state.presenceChannel.presenceState()).some(k=>k.startsWith(state.user.id+':')&&!k.endsWith(':'+clientKey));
+           if(occupied){window.__SHADDAI_SESSION_CONFLICT=true;alert('Tu cuenta está siendo utilizada en otro dispositivo o navegador. Cierra sesión allí e intenta de nuevo.');await supabase.auth.signOut();return;}
+           await state.presenceChannel.track({user_id:state.user.id,client_key:clientKey,online_at:new Date().toISOString()});
+         }
+       });
+   }
+ }
+ else{
+   if(state.notificationChannel)supabase.removeChannel(state.notificationChannel);state.notificationChannel=null;
+   if(state.presenceChannel){supabase.removeChannel(state.presenceChannel);state.presenceChannel=null;}
+   state.profile=null;state.role='guest';window.SHADDAI_AUTH.role='guest';window.__SHADDAI_SESSION_CONFLICT=false;setAuthUI();
+ }
+});
 
 // Sala Live WebRTC + chat/reacciones en tiempo real mediante Supabase Realtime.
 
@@ -3848,10 +4027,13 @@ function liveSetStatus(on){
 function liveSendIce(target,candidate){liveSend('live-ice',{from:state.user.id,to:target,candidate});}
 async function liveCreatePeer(peerId,initiator){
   if(livePeers.has(peerId))return livePeers.get(peerId);
-  const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
+  const PeerCtor=window.RTCPeerConnection||window.webkitRTCPeerConnection;
+  if(!PeerCtor)throw new Error('Este navegador no admite WebRTC. Actualiza Chromium/Chrome en Canaima para ver transmisiones en vivo.');
+  const pc=new PeerCtor({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}],bundlePolicy:'max-bundle',rtcpMuxPolicy:'require'});
   livePeers.set(peerId,pc);
   pc.onicecandidate=e=>{if(e.candidate)liveSendIce(peerId,e.candidate);};
-  pc.ontrack=async e=>{const stream=e.streams[0];if(state.role==='admin'){if(liveGuestStream===stream&&liveGuestId===peerId)return;liveGuestStream=stream;liveGuestId=peerId;const guestVideo=$('liveGuestVideo');if(guestVideo){guestVideo.srcObject=stream;guestVideo.hidden=false;guestVideo.play().catch(()=>{});}for(const [otherId,otherPc] of livePeers){if(otherId===peerId||otherPc.connectionState==='closed')continue;for(const track of stream.getTracks()){if(!otherPc.getSenders().some(x=>x.track?.id===track.id))otherPc.addTrack(track,stream);}if(otherPc.signalingState==='stable'){const offer=await otherPc.createOffer();await otherPc.setLocalDescription(offer);liveSend('live-offer',{from:state.user.id,to:otherId,sdp:otherPc.localDescription});}}liveSend('live-guest-state',{active:true,user:peerId});liveRefreshParticipants();return;}const video=$('communityLiveVideo'),guestVideo=$('liveGuestVideo');if(video&&!video.srcObject){video.muted=false;video.srcObject=stream;video.play().catch(()=>{});}else if(guestVideo&&stream!==video?.srcObject){guestVideo.srcObject=stream;guestVideo.hidden=false;guestVideo.play().catch(()=>{});}if($('privateLivePlaceholder'))$('privateLivePlaceholder').hidden=true;liveSetStatus(true);};
+  pc.oniceconnectionstatechange=()=>{const s=pc.iceConnectionState;if(s==='failed'||s==='disconnected'){if($('communityLiveStatus'))$('communityLiveStatus').textContent='La conexión de video se interrumpió. Comprueba la red o actualiza el navegador de Canaima.';}};
+  pc.ontrack=async e=>{const stream=(e.streams&&e.streams[0])||new MediaStream([e.track]);if(state.role==='admin'){if(liveGuestStream===stream&&liveGuestId===peerId)return;liveGuestStream=stream;liveGuestId=peerId;const guestVideo=$('liveGuestVideo');if(guestVideo){guestVideo.srcObject=stream;guestVideo.hidden=false;guestVideo.play().catch(()=>{});}for(const [otherId,otherPc] of livePeers){if(otherId===peerId||otherPc.connectionState==='closed')continue;for(const track of stream.getTracks()){if(!otherPc.getSenders().some(x=>x.track?.id===track.id))otherPc.addTrack(track,stream);}if(otherPc.signalingState==='stable'){const offer=await otherPc.createOffer();await otherPc.setLocalDescription(offer);liveSend('live-offer',{from:state.user.id,to:otherId,sdp:otherPc.localDescription});}}liveSend('live-guest-state',{active:true,user:peerId});liveRefreshParticipants();return;}const video=$('communityLiveVideo'),guestVideo=$('liveGuestVideo');if(video&&!video.srcObject){video.muted=false;video.autoplay=true;video.playsInline=true;video.srcObject=stream;const playResult=video.play();if(playResult?.catch)playResult.catch(()=>{video.muted=true;video.play().catch(()=>{});if($('communityLiveStatus'))$('communityLiveStatus').textContent='Toca el video para activar el sonido.';});}else if(guestVideo&&stream!==video?.srcObject){guestVideo.autoplay=true;guestVideo.playsInline=true;guestVideo.srcObject=stream;guestVideo.hidden=false;guestVideo.play().catch(()=>{});}if($('privateLivePlaceholder'))$('privateLivePlaceholder').hidden=true;liveSetStatus(true);};
   pc.onconnectionstatechange=()=>{if(['failed','closed','disconnected'].includes(pc.connectionState)){pc.close();livePeers.delete(peerId);}};
   if(initiator&&state.localStream)state.localStream.getTracks().forEach(track=>pc.addTrack(track,state.localStream));
   return pc;
@@ -3862,7 +4044,7 @@ async function liveStartBroadcast(){
     await liveJoin(); const channelConnected=liveReady?await liveReady:false; if(!channelConnected)throw new Error('No se pudo conectar con la sala de Supabase Realtime. Comprueba que Realtime esté habilitado en Supabase.');
     state.localStream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}},audio:true});
     const preview=$('adminCameraPreview');if(preview){preview.srcObject=state.localStream;preview.play().catch(()=>{});}
-    const stage=$('communityLiveVideo');if(stage){stage.muted=true;stage.srcObject=state.localStream;stage.play().catch(()=>{});}const guestPreview=$('liveGuestVideo');if(guestPreview){guestPreview.srcObject=null;guestPreview.hidden=true;}if($('privateLivePlaceholder'))$('privateLivePlaceholder').hidden=true;
+    const stage=$('communityLiveVideo');if(stage){stage.muted=true;stage.autoplay=true;stage.playsInline=true;stage.srcObject=state.localStream;stage.play().catch(()=>{});}const guestPreview=$('liveGuestVideo');if(guestPreview){guestPreview.srcObject=null;guestPreview.hidden=true;}if($('privateLivePlaceholder'))$('privateLivePlaceholder').hidden=true;
     liveIsBroadcasting=true;livePaused=false;liveMicMuted=false;liveClearChat();liveSend('live-chat-reset',{at:Date.now()});liveSetAdminControls(true);if($('pauseAdminLiveRoom'))$('pauseAdminLiveRoom').textContent='Pausar Live';if($('muteAdminLiveRoom'))$('muteAdminLiveRoom').textContent='Silenciar micrófono';liveSetStatus(true);liveSend('live-status',{active:true,admin:state.user.id,name:liveName()});
     if($('startAdminLive'))$('startAdminLive').disabled=true;if($('stopAdminLive'))$('stopAdminLive').disabled=false;if($('startAdminLiveRoom'))$('startAdminLiveRoom').disabled=true;if($('stopAdminLiveRoom'))$('stopAdminLiveRoom').disabled=false;
     feedback('adminLiveFeedback','¡Estás en vivo! Los miembros pueden entrar a Live y ver tu cámara.');feedback('adminLiveRoomFeedback','¡Estás transmitiendo! Los miembros ya pueden verte.');
@@ -3999,6 +4181,30 @@ for(const id of ['comunidad','mensajes','admin']){const el=$(id);if(el)new Mutat
 @keyframes dmPulse{50%{box-shadow:0 0 0 6px rgba(217,75,85,.18)}}
 @media(max-width:850px){.messages-layout{grid-template-columns:minmax(0,1fr);min-height:0}.conversation-list{border-right:0;border-bottom:1px solid var(--line);max-height:240px;overflow:auto}.direct-chat{min-height:65dvh;height:65dvh}.direct-messages{padding:12px}.direct-message-form{gap:5px;padding:8px}.dm-composer-tools button,.dm-record-btn,.dm-send-btn{width:34px;height:34px;flex-basis:34px}.direct-message-form input{min-width:0;font-size:16px!important}.dm-emoji-grid{grid-template-columns:repeat(7,minmax(0,1fr))}}
 @media(max-width:420px){.dm-composer-tools{gap:2px}.dm-composer-tools button,.dm-record-btn,.dm-send-btn{width:31px;height:31px;flex-basis:31px;font-size:1rem}.direct-message-form{gap:4px}.dm-attach-actions label{flex:1 1 40%;padding:9px 7px}.dm-sticker-panel .sticker-preview{grid-template-columns:repeat(4,minmax(0,1fr))}.dm-bubble{max-width:88%}}
+
+/* ===== Actualizaciones solicitadas: lector PDF, Canaima y compatibilidad ===== */
+.consulta-reader-head{align-items:center}
+.consulta-actions{align-items:center}
+.consulta-search-label{font-size:.78rem;color:var(--gold-soft);font-weight:800}
+.consulta-pdf-search{width:min(300px,100%);min-width:180px;min-height:42px;padding:9px 13px;border:1px solid rgba(169,193,210,.35);border-radius:9px;background:#071321;color:#f4f6f8}
+.consulta-search-status{flex:1 1 100%;min-height:1.2em;color:#b9d7d7;font-size:.82rem}
+.consulta-pdf-stage{height:80vh;height:clamp(620px,82vh,1050px);min-height:560px;overflow:auto;background:#202a35;padding:18px;display:flex;flex-direction:column;align-items:center;gap:22px}
+.consulta-pdf-page{width:100%;display:flex;flex-direction:column;align-items:center;gap:6px}
+.consulta-pdf-page>small{align-self:center;color:#e2d7bf;font:600 .75rem var(--ui)}
+.consulta-pdf-page-content{position:relative;max-width:100%;min-height:160px;background:#fff;box-shadow:0 8px 28px rgba(0,0,0,.35);overflow:hidden}
+.consulta-pdf-page-content canvas{display:block;max-width:100%;height:auto}
+.consulta-pdf-highlights{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.consulta-pdf-mark{position:absolute;background:rgba(255,225,0,.48);outline:1px solid rgba(180,130,0,.7);mix-blend-mode:multiply;border-radius:2px}
+.consulta-pdf-loading{margin:auto;padding:30px;text-align:center;color:#f1e7d1;line-height:1.8}
+@media(max-width:760px){.consulta-reader-head{display:flex;flex-direction:column;align-items:stretch}.consulta-actions{display:grid;grid-template-columns:1fr 1fr}.consulta-search-label,.consulta-pdf-search,.consulta-search-status{grid-column:1/-1;width:100%}.consulta-pdf-stage{height:70vh;min-height:460px;padding:8px}.consulta-pdf-page-content{max-width:100%}}
+/* Canaima y equipos modestos: evita efectos costosos y fuerza medidas compatibles. */
+@supports not (height:100dvh){.chat{height:calc(100vh - 100px)}#live-comunidad .private-live-video-wrap{max-height:62vh}}
+@supports not (backdrop-filter:blur(2px)){.top{background:#0b1220}}
+@media(max-width:1100px){.live-grid{grid-template-columns:minmax(0,1fr)}.chat{position:static;height:560px}}
+@media(max-width:860px){.top{flex-wrap:wrap}#nav{max-width:100vw}.view{width:100%;overflow-x:hidden}.hero{grid-template-columns:minmax(0,1fr)}.live-grid,.private-live-layout{grid-template-columns:minmax(0,1fr)!important}.private-live-stage,.private-live-chat,.panel{min-width:0}.consulta-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.consulta-grid{grid-template-columns:minmax(0,1fr)}.player.mini{width:min(260px,78vw)}.live-title{align-items:flex-start}.private-live-video-wrap{aspect-ratio:16/9!important;max-height:48vh!important}.private-live-video-wrap video{object-fit:contain!important}}
+@media(hover:none),(max-width:860px){body{background-attachment:scroll}.top{backdrop-filter:none;-webkit-backdrop-filter:none}.card:hover,.vcard:hover,.chip:hover{transform:none}}
+
 </style>
 
 </body>
