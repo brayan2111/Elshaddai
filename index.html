@@ -1498,7 +1498,7 @@ button,a,.btn{touch-action:manipulation}
             <a class="btn ghost sm" id="consultaDownload" href="Biblia_Amplificada.pdf" download>Descargar PDF ↓</a>
           </div>
         </div>
-        <div class="consulta-frame consulta-pdf-stage" id="consultaPdfViewer" aria-label="Visor del documento PDF"><div class="consulta-pdf-loading">Preparando el documento…</div></div>
+        <div class="consulta-pdf-layout"><aside class="consulta-pdf-thumbnails" id="consultaPdfThumbnails" aria-label="Miniaturas y páginas del documento"><div class="consulta-pdf-loading">Las páginas aparecerán aquí.</div></aside><div class="consulta-frame consulta-pdf-stage" id="consultaPdfViewer" aria-label="Visor del documento PDF"><div class="consulta-pdf-loading">Preparando el documento…</div></div></div>
       </div>
     </div>
   </div>
@@ -3139,22 +3139,22 @@ button,a,.btn{touch-action:manipulation}
 </script>
 
 <script>
-/* ===== Lectores de Literatura y Biblioteca: cada sección controla su propio visor ===== */
+/* ===== Lector PDF: miniaturas laterales, búsqueda real y resaltado ===== */
 (function () {
-  const sections = document.querySelectorAll('.consulta-section');
-  sections.forEach(section => {
-    const reader = section.querySelector('.consulta-reader');
-    const stage = reader?.querySelector('#consultaPdfViewer');
-    const title = reader?.querySelector('#consultaCurrentTitle');
-    const open = reader?.querySelector('#consultaNewTab');
-    const download = reader?.querySelector('#consultaDownload');
-    const search = reader?.querySelector('#consultaPdfSearch');
-    const find = reader?.querySelector('#consultaPdfFind');
-    const status = reader?.querySelector('#consultaPdfSearchStatus');
+  document.addEventListener('DOMContentLoaded', () => {
+    const section = document.querySelector('#literatura');
+    const reader = section?.querySelector('#consultaReader');
+    const stage = section?.querySelector('#consultaPdfViewer');
+    const thumbs = section?.querySelector('#consultaPdfThumbnails');
+    const title = section?.querySelector('#consultaCurrentTitle');
+    const open = section?.querySelector('#consultaNewTab');
+    const download = section?.querySelector('#consultaDownload');
+    const search = section?.querySelector('#consultaPdfSearch');
+    const find = section?.querySelector('#consultaPdfFind');
+    const status = section?.querySelector('#consultaPdfSearchStatus');
     const buttons = Array.from(section.querySelectorAll('.consulta-open'));
-    if (!reader || !stage || !buttons.length) return;
-    let pdfjs = null, pdfDoc = null, pageTextCache = new Map();
-    const rendered = new Set();
+    if (!reader || !stage || !thumbs || !buttons.length) return;
+    let pdfjs = null, pdfDoc = null, pageTextCache = new Map(), rendered = new Set(), thumbRendered = new Set(), pageObserver = null, thumbObserver = null;
     async function loadPdfEngine() {
       if (pdfjs) return pdfjs;
       pdfjs = await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs');
@@ -3162,99 +3162,121 @@ button,a,.btn{touch-action:manipulation}
       return pdfjs;
     }
     function sayStatus(message) { if (status) status.textContent = message; }
-    function cleanText(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
-    async function pageText(pageNo) {
+    function cleanText(value) { return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+    async function getPageText(pageNo) {
       if (pageTextCache.has(pageNo)) return pageTextCache.get(pageNo);
-      const page = await pdfDoc.getPage(pageNo);
-      const content = await page.getTextContent();
+      const page = await pdfDoc.getPage(pageNo), content = await page.getTextContent();
       const value = content.items.map(item => item.str || '').join(' ');
-      pageTextCache.set(pageNo, value);
-      return value;
+      pageTextCache.set(pageNo, value); return value;
+    }
+    function getHighlightIndexes(items, term) {
+      const normalizedTerm = cleanText(term).trim();
+      if (!normalizedTerm) return new Set();
+      let combined = '', owners = [];
+      items.forEach((item, index) => {
+        const part = cleanText(item.str || '');
+        if (!part) return;
+        if (combined) { combined += ' '; owners.push(-1); }
+        combined += part;
+        for (let n = 0; n < part.length; n++) owners.push(index);
+      });
+      const found = new Set(); let from = 0, at;
+      while ((at = combined.indexOf(normalizedTerm, from)) !== -1) {
+        for (let n = at; n < at + normalizedTerm.length; n++) if (owners[n] >= 0) found.add(owners[n]);
+        from = at + Math.max(1, normalizedTerm.length);
+      }
+      return found;
     }
     async function renderPage(pageNo, highlightTerm = '') {
-      const holder = stage.querySelector('.consulta-pdf-page[data-pdf-page="' + pageNo + '"] .consulta-pdf-page-content');
+      const pageHolder = stage.querySelector('.consulta-pdf-page[data-pdf-page="' + pageNo + '"]');
+      const holder = pageHolder?.querySelector('.consulta-pdf-page-content');
       if (!holder) return;
-      const page = await pdfDoc.getPage(pageNo);
-      const base = page.getViewport({ scale: 1 });
-      const available = Math.max(320, stage.clientWidth - 34);
-      const scale = Math.min(1.5, available / base.width);
-      const viewport = page.getViewport({ scale });
-      holder.style.width = viewport.width + 'px';
-      holder.style.height = viewport.height + 'px';
-      holder.replaceChildren();
-      const canvas = document.createElement('canvas');
-      const context = canvas.getContext('2d', { alpha: false });
+      const page = await pdfDoc.getPage(pageNo), base = page.getViewport({ scale: 1 });
+      const available = Math.max(260, stage.clientWidth - 38);
+      const scale = Math.min(1.5, available / base.width), viewport = page.getViewport({ scale });
+      holder.style.width = viewport.width + 'px'; holder.style.height = viewport.height + 'px'; holder.replaceChildren();
+      const canvas = document.createElement('canvas'), context = canvas.getContext('2d', { alpha: false });
       const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
-      canvas.width = Math.floor(viewport.width * ratio);
-      canvas.height = Math.floor(viewport.height * ratio);
-      canvas.style.width = viewport.width + 'px';
-      canvas.style.height = viewport.height + 'px';
-      holder.appendChild(canvas);
+      canvas.width = Math.floor(viewport.width * ratio); canvas.height = Math.floor(viewport.height * ratio);
+      canvas.style.width = viewport.width + 'px'; canvas.style.height = viewport.height + 'px'; holder.appendChild(canvas);
       await page.render({ canvasContext: context, viewport, transform: ratio !== 1 ? [ratio,0,0,ratio,0,0] : null }).promise;
       const term = cleanText(highlightTerm);
       if (term) {
-        const content = await page.getTextContent();
-        const overlay = document.createElement('div');
-        overlay.className = 'consulta-pdf-highlights';
-        overlay.style.width = viewport.width + 'px';
-        overlay.style.height = viewport.height + 'px';
-        for (const item of content.items) {
-          if (!item.str || !cleanText(item.str).includes(term)) continue;
-          const tx = pdfjs.Util.transform(viewport.transform, item.transform);
-          const fontHeight = Math.hypot(tx[2], tx[3]);
-          const mark = document.createElement('span');
-          mark.className = 'consulta-pdf-mark';
-          mark.style.left = tx[4] + 'px';
-          mark.style.top = (tx[5] - fontHeight) + 'px';
-          mark.style.width = Math.max(8, item.width * scale) + 'px';
-          mark.style.height = Math.max(8, fontHeight * 1.18) + 'px';
+        const content = await page.getTextContent(), selected = getHighlightIndexes(content.items, highlightTerm);
+        const overlay = document.createElement('div'); overlay.className = 'consulta-pdf-highlights';
+        overlay.style.width = viewport.width + 'px'; overlay.style.height = viewport.height + 'px';
+        content.items.forEach((item, index) => {
+          if (!selected.has(index) || !item.str) return;
+          const tx = pdfjs.Util.transform(viewport.transform, item.transform), fontHeight = Math.hypot(tx[2], tx[3]);
+          const mark = document.createElement('span'); mark.className = 'consulta-pdf-mark';
+          mark.style.left = Math.max(0, tx[4]) + 'px'; mark.style.top = Math.max(0, tx[5] - fontHeight) + 'px';
+          mark.style.width = Math.max(5, item.width * scale) + 'px'; mark.style.height = Math.max(8, fontHeight * 1.2) + 'px';
           overlay.appendChild(mark);
-        }
+        });
         holder.appendChild(overlay);
       }
       rendered.add(pageNo);
     }
-    async function buildPageList() {
-      stage.innerHTML = '';
-      rendered.clear();
-      for (let i = 1; i <= pdfDoc.numPages; i++) {
-        const page = document.createElement('section');
-        page.className = 'consulta-pdf-page';
-        page.dataset.pdfPage = String(i);
-        page.innerHTML = '<small>Página ' + i + '</small><div class="consulta-pdf-page-content"></div>';
-        stage.appendChild(page);
-      }
-      if ('IntersectionObserver' in window) {
-        const observer = new IntersectionObserver(entries => {
-          entries.forEach(entry => {
-            if (!entry.isIntersecting) return;
-            const pageNo = Number(entry.target.dataset.pdfPage);
-            if (!rendered.has(pageNo)) renderPage(pageNo).catch(err => console.warn('PDF page render', err));
+    async function renderThumbnail(pageNo, canvas) {
+      if (thumbRendered.has(pageNo) || !pdfDoc) return;
+      thumbRendered.add(pageNo);
+      try {
+        const page = await pdfDoc.getPage(pageNo), base = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: 76 / base.width });
+        const ratio = 1, ctx = canvas.getContext('2d');
+        canvas.width = Math.round(viewport.width); canvas.height = Math.round(viewport.height);
+        await page.render({ canvasContext: ctx, viewport }).promise;
+      } catch (e) { thumbRendered.delete(pageNo); }
+    }
+    function buildPageList() {
+      stage.innerHTML = ''; thumbs.innerHTML = ''; rendered.clear(); thumbRendered.clear();
+      pageObserver?.disconnect(); thumbObserver?.disconnect();
+      const firstPagePromise = pdfDoc.getPage(1);
+      firstPagePromise.then(firstPage => {
+        const base = firstPage.getViewport({ scale: 1 });
+        for (let i = 1; i <= pdfDoc.numPages; i++) {
+          const page = document.createElement('section'); page.className = 'consulta-pdf-page'; page.dataset.pdfPage = String(i);
+          page.innerHTML = '<small>Página ' + i + '</small><div class="consulta-pdf-page-content"></div>';
+          page.style.minHeight = Math.max(260, (stage.clientWidth - 38) * base.height / base.width + 34) + 'px'; stage.appendChild(page);
+          const button = document.createElement('button'); button.type = 'button'; button.className = 'consulta-pdf-thumb'; button.dataset.pdfPage = String(i);
+          button.setAttribute('aria-label', 'Ir a la página ' + i);
+          button.innerHTML = '<canvas aria-hidden="true"></canvas><span>Pág. ' + i + '</span>';
+          button.addEventListener('click', () => {
+            const target = stage.querySelector('.consulta-pdf-page[data-pdf-page="' + i + '"]');
+            if (target) { if (!rendered.has(i)) renderPage(i).catch(console.warn); target.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
           });
-        }, { root: stage, rootMargin: '500px 0px' });
-        stage.querySelectorAll('.consulta-pdf-page').forEach(el => observer.observe(el));
-      } else {
-        await renderPage(1);
-      }
-      await renderPage(1);
+          thumbs.appendChild(button);
+        }
+        if ('IntersectionObserver' in window) {
+          pageObserver = new IntersectionObserver(entries => entries.forEach(entry => {
+            if (entry.isIntersecting) { const n = Number(entry.target.dataset.pdfPage); if (!rendered.has(n)) renderPage(n).catch(err => console.warn('PDF page render', err)); }
+          }), { root: stage, rootMargin: '650px 0px' });
+          stage.querySelectorAll('.consulta-pdf-page').forEach(el => pageObserver.observe(el));
+          thumbObserver = new IntersectionObserver(entries => entries.forEach(entry => {
+            if (entry.isIntersecting) { const n = Number(entry.target.dataset.pdfPage); renderThumbnail(n, entry.target.querySelector('canvas')); thumbObserver.unobserve(entry.target); }
+          }), { root: thumbs, rootMargin: '120px 0px' });
+          thumbs.querySelectorAll('.consulta-pdf-thumb').forEach(el => thumbObserver.observe(el));
+        } else {
+          renderPage(1).catch(console.warn);
+          renderThumbnail(1, thumbs.querySelector('canvas')).catch?.(()=>{});
+        }
+        renderPage(1).catch(console.warn);
+      });
     }
     async function openBook(button, shouldScroll) {
-      const file = button.dataset.pdf, name = button.dataset.title;
-      if (!file) return;
+      const file = button.dataset.pdf, name = button.dataset.title; if (!file) return;
       if (title) title.textContent = name;
-      if (open) open.href = file;
-      if (download) download.href = file;
+      if (open) open.href = file; if (download) download.href = file;
       buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
       stage.innerHTML = '<div class="consulta-pdf-loading">Abriendo ' + name.replace(/[<>]/g, '') + '…</div>';
-      pageTextCache = new Map();
+      thumbs.innerHTML = '<div class="consulta-pdf-loading">Cargando páginas…</div>';
+      pageTextCache = new Map(); pdfDoc = null;
       try {
-        await loadPdfEngine();
-        pdfDoc = await pdfjs.getDocument({ url: file, withCredentials: false }).promise;
-        await buildPageList();
-        sayStatus('Documento listo · ' + pdfDoc.numPages + ' páginas');
+        await loadPdfEngine(); pdfDoc = await pdfjs.getDocument({ url: file, withCredentials: false }).promise;
+        buildPageList(); sayStatus('Documento listo · ' + pdfDoc.numPages + ' páginas');
       } catch (error) {
         stage.innerHTML = '<div class="consulta-pdf-loading">No se pudo abrir el PDF. Comprueba que el archivo exista junto a index.html.<br><small>' + String(error.message || error).replace(/[<>]/g, '') + '</small><p><a href="' + file + '" target="_blank" rel="noopener">Abrir PDF aparte ↗</a></p></div>';
-        sayStatus('No se pudo cargar el documento.');
+        thumbs.innerHTML = ''; sayStatus('No se pudo cargar el documento.');
       }
       if (shouldScroll) reader.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
@@ -3262,22 +3284,20 @@ button,a,.btn{touch-action:manipulation}
       const term = search?.value.trim() || '';
       if (!term) { sayStatus('Escribe una palabra o frase para buscar.'); search?.focus(); return; }
       if (!pdfDoc) return sayStatus('Espera a que termine de abrir el documento.');
-      sayStatus('Buscando “' + term + '”…');
-      const normalized = cleanText(term), matches = [];
-      for (let i = 1; i <= pdfDoc.numPages; i++) {
-        if (cleanText(await pageText(i)).includes(normalized)) matches.push(i);
-      }
+      sayStatus('Buscando “' + term + '”…'); const normalized = cleanText(term), matches = [];
+      for (let i = 1; i <= pdfDoc.numPages; i++) if (cleanText(await getPageText(i)).includes(normalized)) matches.push(i);
       if (!matches.length) { sayStatus('No se encontró “' + term + '” en este documento.'); return; }
-      const first = matches[0];
+      const first = matches[0], target = stage.querySelector('.consulta-pdf-page[data-pdf-page="' + first + '"]');
       await renderPage(first, term);
-      stage.querySelector('.consulta-pdf-page[data-pdf-page="' + first + '"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (target) { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      thumbs.querySelectorAll('.consulta-pdf-thumb').forEach(el => el.classList.toggle('active', Number(el.dataset.pdfPage) === first));
+      const activeThumb = thumbs.querySelector('.consulta-pdf-thumb[data-pdf-page="' + first + '"]');
+      activeThumb?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       sayStatus('Se encontró en ' + matches.length + ' página(s). Primera coincidencia: página ' + first + '.');
     }
     buttons.forEach(button => button.addEventListener('click', () => openBook(button, true)));
-    find?.addEventListener('click', searchPdf);
-    search?.addEventListener('keydown', event => { if (event.key === 'Enter') searchPdf(); });
-    const first = buttons.find(button => button.dataset.pdf === 'Biblia_Amplificada.pdf') || buttons[0];
-    openBook(first, false);
+    find?.addEventListener('click', searchPdf); search?.addEventListener('keydown', event => { if (event.key === 'Enter') searchPdf(); });
+    const first = buttons.find(button => button.dataset.pdf === 'Biblia_Amplificada.pdf') || buttons[0]; openBook(first, false);
   });
 })();
 </script>
@@ -4205,6 +4225,36 @@ for(const id of ['comunidad','mensajes','admin']){const el=$(id);if(el)new Mutat
 @media(max-width:560px){.consulta-grid{grid-template-columns:minmax(0,1fr)}.player.mini{width:min(260px,78vw)}.live-title{align-items:flex-start}.private-live-video-wrap{aspect-ratio:16/9!important;max-height:48vh!important}.private-live-video-wrap video{object-fit:contain!important}}
 @media(hover:none),(max-width:860px){body{background-attachment:scroll}.top{backdrop-filter:none;-webkit-backdrop-filter:none}.card:hover,.vcard:hover,.chip:hover{transform:none}}
 
+
+/* Cabecera adaptable: en pantallas estrechas el menú pasa a desplegable antes de que se compriman las palabras. */
+.top{min-width:0;gap:clamp(6px,1vw,14px)}
+.brand{flex:0 0 auto;min-width:max-content}
+#nav{flex:1 1 auto;min-width:0;justify-content:center;flex-wrap:nowrap;gap:2px}
+#nav a{flex:0 1 auto;min-width:max-content;white-space:nowrap;padding:9px clamp(5px,.7vw,11px);font-size:clamp(.72rem,.82vw,.9rem)}
+.top-account-actions{flex:0 0 auto}
+@media(max-width:1250px){
+ .top{display:flex;align-items:center;flex-wrap:nowrap;padding:8px 12px}
+ .brand{flex:1 1 auto;min-width:0}
+ .brand span{display:flex}
+ .menu-btn{display:flex;flex:0 0 42px;width:42px;height:42px}
+ #nav{position:fixed;top:var(--header-height,68px);left:0;right:0;z-index:60;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:3px;max-height:calc(100vh - 76px);overflow-y:auto;overflow-x:hidden;padding:12px 16px 22px;background:rgba(8,15,27,.98);border-bottom:1px solid rgba(198,167,107,.3);box-shadow:0 16px 30px rgba(0,0,0,.35);transform:translateY(-150%);visibility:hidden;pointer-events:none;transition:transform .22s ease,visibility .22s}
+ #nav.open{transform:translateY(0);visibility:visible;pointer-events:auto}
+ #nav a{display:block;width:100%;min-width:0;white-space:normal;overflow-wrap:break-word;text-align:left;padding:12px 14px;font-size:1rem;line-height:1.3}
+ .top-account-actions{margin-left:auto}
+}
+@media(max-width:860px){#nav{top:64px;max-height:calc(100vh - 72px)}.top{flex-wrap:nowrap}.top-logout-btn span:last-child{display:none!important}}
+@media(max-width:420px){.brand img{width:34px;height:34px}.brand b{font-size:.85rem}.brand small{font-size:.48rem}.top-logout-btn{font-size:.7rem;padding:6px 7px}.menu-btn{width:38px;flex-basis:38px}}
+/* Visor PDF con navegación lateral recuperada y páginas reservadas para el salto exacto. */
+.consulta-pdf-layout{display:grid;grid-template-columns:118px minmax(0,1fr);gap:12px;align-items:stretch;margin-top:12px;min-width:0}
+.consulta-pdf-thumbnails{height:clamp(460px,80vh,1000px);overflow:auto;display:flex;flex-direction:column;gap:9px;padding:9px;background:#101b29;border:1px solid rgba(169,193,210,.2);border-radius:12px;scrollbar-width:thin}
+.consulta-pdf-thumb{display:flex;flex-direction:column;align-items:center;gap:5px;width:100%;padding:7px 5px;border:1px solid rgba(169,193,210,.18);border-radius:8px;background:#1b2938;color:#e5eaf0;cursor:pointer;font-size:.72rem}
+.consulta-pdf-thumb canvas{display:block;width:76px;height:auto;max-width:100%;background:#fff;box-shadow:0 2px 8px #0008}
+.consulta-pdf-thumb:hover,.consulta-pdf-thumb.active{border-color:#e0c18a;background:#29394a;color:#f5dba9}
+.consulta-pdf-stage{min-width:0;height:clamp(460px,80vh,1000px);max-height:none}
+.consulta-pdf-page{scroll-margin-top:12px;min-height:300px}
+.consulta-pdf-page-content{flex:none}
+@media(max-width:640px){.consulta-pdf-layout{grid-template-columns:76px minmax(0,1fr);gap:7px}.consulta-pdf-thumbnails{height:70vh;min-height:420px;padding:5px;gap:6px}.consulta-pdf-thumb{padding:5px 2px;font-size:.65rem}.consulta-pdf-thumb canvas{width:62px}.consulta-pdf-stage{height:70vh;min-height:420px;padding:8px}.consulta-pdf-page{min-height:220px}}
+@media(max-width:390px){.consulta-pdf-layout{grid-template-columns:64px minmax(0,1fr)}.consulta-pdf-thumb canvas{width:52px}}
 </style>
 
 </body>
