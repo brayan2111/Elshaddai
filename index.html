@@ -3139,165 +3139,30 @@ button,a,.btn{touch-action:manipulation}
 </script>
 
 <script>
-/* ===== Lector PDF: miniaturas laterales, búsqueda real y resaltado ===== */
+/* ===== Lector PDF: búsqueda paralela, todas las coincidencias y miniaturas ===== */
 (function () {
   document.addEventListener('DOMContentLoaded', () => {
-    const section = document.querySelector('#literatura');
-    const reader = section?.querySelector('#consultaReader');
-    const stage = section?.querySelector('#consultaPdfViewer');
-    const thumbs = section?.querySelector('#consultaPdfThumbnails');
-    const title = section?.querySelector('#consultaCurrentTitle');
-    const open = section?.querySelector('#consultaNewTab');
-    const download = section?.querySelector('#consultaDownload');
-    const search = section?.querySelector('#consultaPdfSearch');
-    const find = section?.querySelector('#consultaPdfFind');
-    const status = section?.querySelector('#consultaPdfSearchStatus');
-    const buttons = Array.from(section.querySelectorAll('.consulta-open'));
-    if (!reader || !stage || !thumbs || !buttons.length) return;
-    let pdfjs = null, pdfDoc = null, pageTextCache = new Map(), rendered = new Set(), thumbRendered = new Set(), pageObserver = null, thumbObserver = null;
-    async function loadPdfEngine() {
-      if (pdfjs) return pdfjs;
-      pdfjs = await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs');
-      pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs';
-      return pdfjs;
-    }
-    function sayStatus(message) { if (status) status.textContent = message; }
-    function cleanText(value) { return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
-    async function getPageText(pageNo) {
-      if (pageTextCache.has(pageNo)) return pageTextCache.get(pageNo);
-      const page = await pdfDoc.getPage(pageNo), content = await page.getTextContent();
-      const value = content.items.map(item => item.str || '').join(' ');
-      pageTextCache.set(pageNo, value); return value;
-    }
-    function getHighlightIndexes(items, term) {
-      const normalizedTerm = cleanText(term).trim();
-      if (!normalizedTerm) return new Set();
-      let combined = '', owners = [];
-      items.forEach((item, index) => {
-        const part = cleanText(item.str || '');
-        if (!part) return;
-        if (combined) { combined += ' '; owners.push(-1); }
-        combined += part;
-        for (let n = 0; n < part.length; n++) owners.push(index);
-      });
-      const found = new Set(); let from = 0, at;
-      while ((at = combined.indexOf(normalizedTerm, from)) !== -1) {
-        for (let n = at; n < at + normalizedTerm.length; n++) if (owners[n] >= 0) found.add(owners[n]);
-        from = at + Math.max(1, normalizedTerm.length);
-      }
-      return found;
-    }
-    async function renderPage(pageNo, highlightTerm = '') {
-      const pageHolder = stage.querySelector('.consulta-pdf-page[data-pdf-page="' + pageNo + '"]');
-      const holder = pageHolder?.querySelector('.consulta-pdf-page-content');
-      if (!holder) return;
-      const page = await pdfDoc.getPage(pageNo), base = page.getViewport({ scale: 1 });
-      const available = Math.max(260, stage.clientWidth - 38);
-      const scale = Math.min(1.5, available / base.width), viewport = page.getViewport({ scale });
-      holder.style.width = viewport.width + 'px'; holder.style.height = viewport.height + 'px'; holder.replaceChildren();
-      const canvas = document.createElement('canvas'), context = canvas.getContext('2d', { alpha: false });
-      const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
-      canvas.width = Math.floor(viewport.width * ratio); canvas.height = Math.floor(viewport.height * ratio);
-      canvas.style.width = viewport.width + 'px'; canvas.style.height = viewport.height + 'px'; holder.appendChild(canvas);
-      await page.render({ canvasContext: context, viewport, transform: ratio !== 1 ? [ratio,0,0,ratio,0,0] : null }).promise;
-      const term = cleanText(highlightTerm);
-      if (term) {
-        const content = await page.getTextContent(), selected = getHighlightIndexes(content.items, highlightTerm);
-        const overlay = document.createElement('div'); overlay.className = 'consulta-pdf-highlights';
-        overlay.style.width = viewport.width + 'px'; overlay.style.height = viewport.height + 'px';
-        content.items.forEach((item, index) => {
-          if (!selected.has(index) || !item.str) return;
-          const tx = pdfjs.Util.transform(viewport.transform, item.transform), fontHeight = Math.hypot(tx[2], tx[3]);
-          const mark = document.createElement('span'); mark.className = 'consulta-pdf-mark';
-          mark.style.left = Math.max(0, tx[4]) + 'px'; mark.style.top = Math.max(0, tx[5] - fontHeight) + 'px';
-          mark.style.width = Math.max(5, item.width * scale) + 'px'; mark.style.height = Math.max(8, fontHeight * 1.2) + 'px';
-          overlay.appendChild(mark);
-        });
-        holder.appendChild(overlay);
-      }
-      rendered.add(pageNo);
-    }
-    async function renderThumbnail(pageNo, canvas) {
-      if (thumbRendered.has(pageNo) || !pdfDoc) return;
-      thumbRendered.add(pageNo);
-      try {
-        const page = await pdfDoc.getPage(pageNo), base = page.getViewport({ scale: 1 });
-        const viewport = page.getViewport({ scale: 76 / base.width });
-        const ratio = 1, ctx = canvas.getContext('2d');
-        canvas.width = Math.round(viewport.width); canvas.height = Math.round(viewport.height);
-        await page.render({ canvasContext: ctx, viewport }).promise;
-      } catch (e) { thumbRendered.delete(pageNo); }
-    }
-    function buildPageList() {
-      stage.innerHTML = ''; thumbs.innerHTML = ''; rendered.clear(); thumbRendered.clear();
-      pageObserver?.disconnect(); thumbObserver?.disconnect();
-      const firstPagePromise = pdfDoc.getPage(1);
-      firstPagePromise.then(firstPage => {
-        const base = firstPage.getViewport({ scale: 1 });
-        for (let i = 1; i <= pdfDoc.numPages; i++) {
-          const page = document.createElement('section'); page.className = 'consulta-pdf-page'; page.dataset.pdfPage = String(i);
-          page.innerHTML = '<small>Página ' + i + '</small><div class="consulta-pdf-page-content"></div>';
-          page.style.minHeight = Math.max(260, (stage.clientWidth - 38) * base.height / base.width + 34) + 'px'; stage.appendChild(page);
-          const button = document.createElement('button'); button.type = 'button'; button.className = 'consulta-pdf-thumb'; button.dataset.pdfPage = String(i);
-          button.setAttribute('aria-label', 'Ir a la página ' + i);
-          button.innerHTML = '<canvas aria-hidden="true"></canvas><span>Pág. ' + i + '</span>';
-          button.addEventListener('click', () => {
-            const target = stage.querySelector('.consulta-pdf-page[data-pdf-page="' + i + '"]');
-            if (target) { if (!rendered.has(i)) renderPage(i).catch(console.warn); target.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-          });
-          thumbs.appendChild(button);
-        }
-        if ('IntersectionObserver' in window) {
-          pageObserver = new IntersectionObserver(entries => entries.forEach(entry => {
-            if (entry.isIntersecting) { const n = Number(entry.target.dataset.pdfPage); if (!rendered.has(n)) renderPage(n).catch(err => console.warn('PDF page render', err)); }
-          }), { root: stage, rootMargin: '650px 0px' });
-          stage.querySelectorAll('.consulta-pdf-page').forEach(el => pageObserver.observe(el));
-          thumbObserver = new IntersectionObserver(entries => entries.forEach(entry => {
-            if (entry.isIntersecting) { const n = Number(entry.target.dataset.pdfPage); renderThumbnail(n, entry.target.querySelector('canvas')); thumbObserver.unobserve(entry.target); }
-          }), { root: thumbs, rootMargin: '120px 0px' });
-          thumbs.querySelectorAll('.consulta-pdf-thumb').forEach(el => thumbObserver.observe(el));
-        } else {
-          renderPage(1).catch(console.warn);
-          renderThumbnail(1, thumbs.querySelector('canvas')).catch?.(()=>{});
-        }
-        renderPage(1).catch(console.warn);
-      });
-    }
-    async function openBook(button, shouldScroll) {
-      const file = button.dataset.pdf, name = button.dataset.title; if (!file) return;
-      if (title) title.textContent = name;
-      if (open) open.href = file; if (download) download.href = file;
-      buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-      stage.innerHTML = '<div class="consulta-pdf-loading">Abriendo ' + name.replace(/[<>]/g, '') + '…</div>';
-      thumbs.innerHTML = '<div class="consulta-pdf-loading">Cargando páginas…</div>';
-      pageTextCache = new Map(); pdfDoc = null;
-      try {
-        await loadPdfEngine(); pdfDoc = await pdfjs.getDocument({ url: file, withCredentials: false }).promise;
-        buildPageList(); sayStatus('Documento listo · ' + pdfDoc.numPages + ' páginas');
-      } catch (error) {
-        stage.innerHTML = '<div class="consulta-pdf-loading">No se pudo abrir el PDF. Comprueba que el archivo exista junto a index.html.<br><small>' + String(error.message || error).replace(/[<>]/g, '') + '</small><p><a href="' + file + '" target="_blank" rel="noopener">Abrir PDF aparte ↗</a></p></div>';
-        thumbs.innerHTML = ''; sayStatus('No se pudo cargar el documento.');
-      }
-      if (shouldScroll) reader.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-    async function searchPdf() {
-      const term = search?.value.trim() || '';
-      if (!term) { sayStatus('Escribe una palabra o frase para buscar.'); search?.focus(); return; }
-      if (!pdfDoc) return sayStatus('Espera a que termine de abrir el documento.');
-      sayStatus('Buscando “' + term + '”…'); const normalized = cleanText(term), matches = [];
-      for (let i = 1; i <= pdfDoc.numPages; i++) if (cleanText(await getPageText(i)).includes(normalized)) matches.push(i);
-      if (!matches.length) { sayStatus('No se encontró “' + term + '” en este documento.'); return; }
-      const first = matches[0], target = stage.querySelector('.consulta-pdf-page[data-pdf-page="' + first + '"]');
-      await renderPage(first, term);
-      if (target) { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-      thumbs.querySelectorAll('.consulta-pdf-thumb').forEach(el => el.classList.toggle('active', Number(el.dataset.pdfPage) === first));
-      const activeThumb = thumbs.querySelector('.consulta-pdf-thumb[data-pdf-page="' + first + '"]');
-      activeThumb?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      sayStatus('Se encontró en ' + matches.length + ' página(s). Primera coincidencia: página ' + first + '.');
-    }
-    buttons.forEach(button => button.addEventListener('click', () => openBook(button, true)));
-    find?.addEventListener('click', searchPdf); search?.addEventListener('keydown', event => { if (event.key === 'Enter') searchPdf(); });
-    const first = buttons.find(button => button.dataset.pdf === 'Biblia_Amplificada.pdf') || buttons[0]; openBook(first, false);
+    const section=document.querySelector('#literatura');
+    const reader=section?.querySelector('#consultaReader'),stage=section?.querySelector('#consultaPdfViewer'),thumbs=section?.querySelector('#consultaPdfThumbnails');
+    const title=section?.querySelector('#consultaCurrentTitle'),open=section?.querySelector('#consultaNewTab'),download=section?.querySelector('#consultaDownload');
+    const search=section?.querySelector('#consultaPdfSearch'),find=section?.querySelector('#consultaPdfFind'),status=section?.querySelector('#consultaPdfSearchStatus');
+    const buttons=Array.from(section?.querySelectorAll('.consulta-open')||[]);if(!reader||!stage||!thumbs||!buttons.length)return;
+    let pdfjs=null,pdfDoc=null,pageTextCache=new Map(),rendered=new Set(),thumbRendered=new Set(),renderJobs=new Map(),pageObserver=null,thumbObserver=null,activeSearchTerm='',searchToken=0;
+    async function loadPdfEngine(){if(pdfjs)return pdfjs;pdfjs=await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs';return pdfjs;}
+    function sayStatus(message){if(status)status.textContent=message;}
+    function cleanText(v){return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().replace(/\s+/g,' ').trim();}
+    async function getPageData(n){if(pageTextCache.has(n))return pageTextCache.get(n);const page=await pdfDoc.getPage(n),content=await page.getTextContent({includeMarkedContent:false});const data={text:cleanText(content.items.map(x=>x.str||'').join(' ')),items:content.items};pageTextCache.set(n,data);return data;}
+    function getHighlightIndexes(items,term){const q=cleanText(term);if(!q)return new Set();let combined='',owners=[];items.forEach((item,index)=>{const part=cleanText(item.str||'');if(!part)return;if(combined){combined+=' ';owners.push(-1);}combined+=part;for(let j=0;j<part.length;j++)owners.push(index);});const found=new Set();let from=0,at;while((at=combined.indexOf(q,from))!==-1){for(let j=at;j<at+q.length;j++)if(owners[j]>=0)found.add(owners[j]);from=at+Math.max(1,q.length);}return found;}
+    async function renderPage(n,term=activeSearchTerm){if(renderJobs.has(n))return renderJobs.get(n);const job=(async()=>{const pageHolder=stage.querySelector('.consulta-pdf-page[data-pdf-page="'+n+'"]'),holder=pageHolder?.querySelector('.consulta-pdf-page-content');if(!holder)return;const page=await pdfDoc.getPage(n),base=page.getViewport({scale:1}),available=Math.max(240,stage.clientWidth-38),scale=Math.min(1.5,available/base.width),viewport=page.getViewport({scale}),ratio=Math.min(window.devicePixelRatio||1,1.5);holder.style.width=viewport.width+'px';holder.style.height=viewport.height+'px';holder.replaceChildren();const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{alpha:false});canvas.width=Math.floor(viewport.width*ratio);canvas.height=Math.floor(viewport.height*ratio);canvas.style.width=viewport.width+'px';canvas.style.height=viewport.height+'px';ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';holder.appendChild(canvas);await page.render({canvasContext:ctx,viewport,transform:ratio!==1?[ratio,0,0,ratio,0,0]:null,intent:'display'}).promise;
+      if(term){const data=await getPageData(n),selected=getHighlightIndexes(data.items,term),overlay=document.createElement('div');overlay.className='consulta-pdf-highlights';overlay.style.width=viewport.width+'px';overlay.style.height=viewport.height+'px';data.items.forEach((item,index)=>{if(!selected.has(index)||!item.str)return;const tx=pdfjs.Util.transform(viewport.transform,item.transform),height=Math.hypot(tx[2],tx[3]),mark=document.createElement('span');mark.className='consulta-pdf-mark';mark.style.left=Math.max(0,tx[4])+'px';mark.style.top=Math.max(0,tx[5]-height)+'px';mark.style.width=Math.max(5,item.width*scale)+'px';mark.style.height=Math.max(8,height*1.18)+'px';overlay.appendChild(mark);});holder.appendChild(overlay);}
+      rendered.add(n);
+    })().catch(err=>{console.warn('PDF render',n,err);}).finally(()=>renderJobs.delete(n));renderJobs.set(n,job);return job;}
+    async function renderThumbnail(n,canvas){if(thumbRendered.has(n)||!pdfDoc)return;thumbRendered.add(n);try{const page=await pdfDoc.getPage(n),base=page.getViewport({scale:1}),viewport=page.getViewport({scale:76/base.width}),ctx=canvas.getContext('2d',{alpha:false});canvas.width=Math.round(viewport.width);canvas.height=Math.round(viewport.height);await page.render({canvasContext:ctx,viewport,intent:'display'}).promise;}catch(e){thumbRendered.delete(n);}}
+    function buildPageList(){stage.innerHTML='';thumbs.innerHTML='';rendered.clear();thumbRendered.clear();renderJobs.clear();pageObserver?.disconnect();thumbObserver?.disconnect();pdfDoc.getPage(1).then(first=>{const base=first.getViewport({scale:1});for(let i=1;i<=pdfDoc.numPages;i++){const page=document.createElement('section');page.className='consulta-pdf-page';page.dataset.pdfPage=String(i);page.innerHTML='<small>Página '+i+'</small><div class="consulta-pdf-page-content"></div>';page.style.minHeight=Math.max(260,(stage.clientWidth-38)*base.height/base.width+34)+'px';stage.appendChild(page);const btn=document.createElement('button');btn.type='button';btn.className='consulta-pdf-thumb';btn.dataset.pdfPage=String(i);btn.setAttribute('aria-label','Ir a la página '+i);btn.innerHTML='<canvas aria-hidden="true"></canvas><span>Pág. '+i+'</span>';btn.addEventListener('click',()=>{const target=stage.querySelector('.consulta-pdf-page[data-pdf-page="'+i+'"]');if(target){renderPage(i).then(()=>target.scrollIntoView({behavior:'smooth',block:'start'}));thumbs.querySelectorAll('.consulta-pdf-thumb').forEach(x=>x.classList.toggle('active',Number(x.dataset.pdfPage)===i));}});thumbs.appendChild(btn);}
+      if('IntersectionObserver'in window){pageObserver=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){const n=Number(entry.target.dataset.pdfPage);if(!rendered.has(n))renderPage(n).catch(console.warn);}}),{root:stage,rootMargin:'500px 0px'});stage.querySelectorAll('.consulta-pdf-page').forEach(el=>pageObserver.observe(el));thumbObserver=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){const n=Number(entry.target.dataset.pdfPage);renderThumbnail(n,entry.target.querySelector('canvas'));thumbObserver.unobserve(entry.target);}}),{root:thumbs,rootMargin:'100px 0px'});thumbs.querySelectorAll('.consulta-pdf-thumb').forEach(el=>thumbObserver.observe(el));}renderPage(1).catch(console.warn);renderThumbnail(1,thumbs.querySelector('canvas'));});}
+    async function openBook(button,scroll){const file=button.dataset.pdf,name=button.dataset.title;if(!file)return;if(title)title.textContent=name;if(open)open.href=file;if(download)download.href=file;buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));stage.innerHTML='<div class="consulta-pdf-loading">Abriendo '+name.replace(/[<>]/g,'')+'…</div>';thumbs.innerHTML='<div class="consulta-pdf-loading">Cargando páginas…</div>';pageTextCache=new Map();pdfDoc=null;activeSearchTerm='';searchToken++;if(search)search.value='';sayStatus('');try{await loadPdfEngine();pdfDoc=await pdfjs.getDocument({url:file,withCredentials:false}).promise;buildPageList();sayStatus('Documento listo · '+pdfDoc.numPages+' páginas');}catch(error){stage.innerHTML='<div class="consulta-pdf-loading">No se pudo abrir el PDF. Comprueba que el archivo exista junto a index.html.<br><small>'+String(error.message||error).replace(/[<>]/g,'')+'</small><p><a href="'+file+'" target="_blank" rel="noopener">Abrir PDF aparte ↗</a></p></div>';thumbs.innerHTML='';sayStatus('No se pudo cargar el documento.');}if(scroll)reader.scrollIntoView({behavior:'smooth',block:'start'});}
+    async function searchPdf(){const term=search?.value.trim()||'';if(!term){sayStatus('Escribe una palabra o frase para buscar.');search?.focus();return;}if(!pdfDoc){sayStatus('Espera a que termine de abrir el documento.');return;}const token=++searchToken,q=cleanText(term);activeSearchTerm=term;rendered.clear();sayStatus('Buscando en '+pdfDoc.numPages+' páginas…');const matches=[],occurrences=[];let next=1,done=0;const worker=async()=>{while(next<=pdfDoc.numPages&&token===searchToken){const n=next++;try{const data=await getPageData(n);let from=0,count=0,at;while((at=data.text.indexOf(q,from))!==-1){count++;from=at+Math.max(1,q.length);}if(count){matches.push(n);occurrences.push(count);}}catch(e){console.warn('PDF text page',n,e);}done++;if(done%40===0)sayStatus('Buscando… '+done+' / '+pdfDoc.numPages+' páginas');}};await Promise.all(Array.from({length:Math.min(12,pdfDoc.numPages)},worker));if(token!==searchToken)return;matches.sort((a,b)=>a-b);if(!matches.length){activeSearchTerm='';sayStatus('No se encontró “'+term+'” en este documento.');return;}const first=matches[0];for(const n of matches){const page=stage.querySelector('.consulta-pdf-page[data-pdf-page="'+n+'"]');if(page){const holder=page.querySelector('.consulta-pdf-page-content');if(holder)holder.replaceChildren();}}const target=stage.querySelector('.consulta-pdf-page[data-pdf-page="'+first+'"]');await renderPage(first,term);if(target)target.scrollIntoView({behavior:'smooth',block:'start'});thumbs.querySelectorAll('.consulta-pdf-thumb').forEach(el=>el.classList.toggle('active',Number(el.dataset.pdfPage)===first));thumbs.querySelector('.consulta-pdf-thumb[data-pdf-page="'+first+'"]')?.scrollIntoView({behavior:'smooth',block:'nearest'});sayStatus('Encontrado en '+matches.length+' páginas y '+occurrences.reduce((a,b)=>a+b,0)+' coincidencias. Todas se resaltarán al mostrar cada página.');}
+    buttons.forEach(b=>b.addEventListener('click',()=>openBook(b,true)));find?.addEventListener('click',searchPdf);search?.addEventListener('keydown',e=>{if(e.key==='Enter')searchPdf();});const first=buttons.find(b=>b.dataset.pdf==='Biblia_Amplificada.pdf')||buttons[0];openBook(first,false);
   });
 })();
 </script>
@@ -4045,6 +3910,14 @@ function liveSetStatus(on){
   if($('communityLiveStatus'))$('communityLiveStatus').textContent=on?'Transmisión activa. Ya puede participar en el chat.':'Esperando que el administrador inicie la transmisión.';
 }
 function liveSendIce(target,candidate){liveSend('live-ice',{from:state.user.id,to:target,candidate});}
+async function liveRenegotiatePeer(peerId,pc){
+  if(!pc||pc.connectionState==='closed')return;
+  if(pc.signalingState!=='stable'){
+    await new Promise(resolve=>{let settled=false;const finish=()=>{if(settled)return;settled=true;pc.removeEventListener('signalingstatechange',check);clearTimeout(timer);resolve();};const check=()=>{if(pc.signalingState==='stable')finish();};pc.addEventListener('signalingstatechange',check);const timer=setTimeout(finish,4500);check();});
+  }
+  if(pc.signalingState!=='stable'||pc.connectionState==='closed')return;
+  const offer=await pc.createOffer();await pc.setLocalDescription(offer);liveSend('live-offer',{from:state.user.id,to:peerId,sdp:pc.localDescription});
+}
 async function liveCreatePeer(peerId,initiator){
   if(livePeers.has(peerId))return livePeers.get(peerId);
   const PeerCtor=window.RTCPeerConnection||window.webkitRTCPeerConnection;
@@ -4053,7 +3926,7 @@ async function liveCreatePeer(peerId,initiator){
   livePeers.set(peerId,pc);
   pc.onicecandidate=e=>{if(e.candidate)liveSendIce(peerId,e.candidate);};
   pc.oniceconnectionstatechange=()=>{const s=pc.iceConnectionState;if(s==='failed'||s==='disconnected'){if($('communityLiveStatus'))$('communityLiveStatus').textContent='La conexión de video se interrumpió. Comprueba la red o actualiza el navegador de Canaima.';}};
-  pc.ontrack=async e=>{const stream=(e.streams&&e.streams[0])||new MediaStream([e.track]);if(state.role==='admin'){if(liveGuestStream===stream&&liveGuestId===peerId)return;liveGuestStream=stream;liveGuestId=peerId;const guestVideo=$('liveGuestVideo');if(guestVideo){guestVideo.srcObject=stream;guestVideo.hidden=false;guestVideo.play().catch(()=>{});}for(const [otherId,otherPc] of livePeers){if(otherId===peerId||otherPc.connectionState==='closed')continue;for(const track of stream.getTracks()){if(!otherPc.getSenders().some(x=>x.track?.id===track.id))otherPc.addTrack(track,stream);}if(otherPc.signalingState==='stable'){const offer=await otherPc.createOffer();await otherPc.setLocalDescription(offer);liveSend('live-offer',{from:state.user.id,to:otherId,sdp:otherPc.localDescription});}}liveSend('live-guest-state',{active:true,user:peerId});liveRefreshParticipants();return;}const video=$('communityLiveVideo'),guestVideo=$('liveGuestVideo');if(video&&!video.srcObject){video.muted=false;video.autoplay=true;video.playsInline=true;video.srcObject=stream;const playResult=video.play();if(playResult?.catch)playResult.catch(()=>{video.muted=true;video.play().catch(()=>{});if($('communityLiveStatus'))$('communityLiveStatus').textContent='Toca el video para activar el sonido.';});}else if(guestVideo&&stream!==video?.srcObject){guestVideo.autoplay=true;guestVideo.playsInline=true;guestVideo.srcObject=stream;guestVideo.hidden=false;guestVideo.play().catch(()=>{});}if($('privateLivePlaceholder'))$('privateLivePlaceholder').hidden=true;liveSetStatus(true);};
+  pc.ontrack=async e=>{const stream=(e.streams&&e.streams[0])||new MediaStream([e.track]);if(state.role==='admin'){if(liveGuestStream===stream&&liveGuestId===peerId)return;liveGuestStream=stream;liveGuestId=peerId;const guestVideo=$('liveGuestVideo');if(guestVideo){guestVideo.srcObject=stream;guestVideo.hidden=false;guestVideo.play().catch(()=>{});}for(const [otherId,otherPc] of livePeers){if(otherId===peerId||otherPc.connectionState==='closed')continue;for(const track of stream.getTracks()){if(!otherPc.getSenders().some(x=>x.track?.id===track.id))otherPc.addTrack(track,stream);}await liveRenegotiatePeer(otherId,otherPc);}liveSend('live-guest-state',{active:true,user:peerId});liveRefreshParticipants();return;}const video=$('communityLiveVideo'),guestVideo=$('liveGuestVideo');if(video&&!video.srcObject){video.muted=false;video.autoplay=true;video.playsInline=true;video.srcObject=stream;const playResult=video.play();if(playResult?.catch)playResult.catch(()=>{video.muted=true;video.play().catch(()=>{});if($('communityLiveStatus'))$('communityLiveStatus').textContent='Toca el video para activar el sonido.';});}else if(guestVideo&&stream!==video?.srcObject){guestVideo.autoplay=true;guestVideo.playsInline=true;guestVideo.srcObject=stream;guestVideo.hidden=false;guestVideo.play().catch(()=>{});}if($('privateLivePlaceholder'))$('privateLivePlaceholder').hidden=true;liveSetStatus(true);};
   pc.onconnectionstatechange=()=>{if(['failed','closed','disconnected'].includes(pc.connectionState)){pc.close();livePeers.delete(peerId);}};
   if(initiator&&state.localStream)state.localStream.getTracks().forEach(track=>pc.addTrack(track,state.localStream));
   return pc;
@@ -4137,14 +4010,14 @@ async function liveJoin(){
   .on('broadcast',{event:'live-guest-invite'},async({payload})=>{if(payload.to!==state.user.id)return;try{if(payload.active){liveGuestStream=await navigator.mediaDevices.getUserMedia({video:true,audio:true});let pc=livePeers.get(payload.admin);if(!pc)pc=await liveCreatePeer(payload.admin,false);liveGuestStream.getTracks().forEach(t=>pc.addTrack(t,liveGuestStream));const offer=await pc.createOffer();await pc.setLocalDescription(offer);liveSend('live-guest-offer',{from:state.user.id,to:payload.admin,sdp:pc.localDescription});if($('communityLiveStatus'))$('communityLiveStatus').textContent='El administrador te ha invitado a participar en el Live.';}else{liveGuestStream?.getTracks().forEach(t=>t.stop());liveGuestStream=null;const pc=livePeers.get(payload.admin);if(pc){pc.getSenders().filter(x=>x.track&&x.track.kind).forEach(x=>{try{pc.removeTrack(x);}catch(e){}});const offer=await pc.createOffer();await pc.setLocalDescription(offer);liveSend('live-guest-offer',{from:state.user.id,to:payload.admin,sdp:pc.localDescription});}}}catch(err){liveSend('live-guest-error',{to:payload.admin,from:state.user.id,message:err.message});}})
   .on('broadcast',{event:'live-guest-offer'},async({payload})=>{if(payload.to!==state.user.id||state.role!=='admin')return;const pc=livePeers.get(payload.from);if(!pc)return;try{await pc.setRemoteDescription(payload.sdp);const answer=await pc.createAnswer();await pc.setLocalDescription(answer);liveSend('live-guest-answer',{from:state.user.id,to:payload.from,sdp:pc.localDescription});if(liveGuestId===payload.from&&(!liveGuestStream||liveGuestStream.getTracks().every(t=>t.readyState==='ended'))){for(const [otherId,otherPc] of livePeers){if(otherId===payload.from)continue;for(const sender of otherPc.getSenders()){if(sender.track&&liveGuestStream?.getTracks().some(t=>t.id===sender.track.id))otherPc.removeTrack(sender);}if(otherPc.signalingState==='stable'){const offer=await otherPc.createOffer();await otherPc.setLocalDescription(offer);liveSend('live-offer',{from:state.user.id,to:otherId,sdp:otherPc.localDescription});}}liveGuestId=null;liveGuestStream=null;const gv=$('liveGuestVideo');if(gv){gv.srcObject=null;gv.hidden=true;}liveRefreshParticipants();}}catch(err){console.warn('No se pudo actualizar la conexión del invitado',err);}})
   .on('broadcast',{event:'live-guest-answer'},async({payload})=>{if(payload.to!==state.user.id)return;const pc=livePeers.get(payload.from);if(pc&&pc.signalingState==='have-local-offer')await pc.setRemoteDescription(payload.sdp);})
-  .on('broadcast',{event:'live-guest-state'},({payload})=>{if(payload.user===state.user?.id&&$('communityLiveStatus'))$('communityLiveStatus').textContent=payload.active?'Estás participando en el Live.':'Ya no estás en el escenario.';})
+  .on('broadcast',{event:'live-guest-state'},({payload})=>{if(payload.user===state.user?.id&&$('communityLiveStatus'))$('communityLiveStatus').textContent=payload.active?'Estás participando en el Live.':'Ya no estás en el escenario.';if(payload.active&&state.role!=='admin'&&$('communityLiveStatus'))$('communityLiveStatus').textContent='Un invitado está participando en el Live.';})
   .on('broadcast',{event:'live-guest-error'},({payload})=>{if(isAdmin()&&payload.to===state.user.id)feedback('adminLiveRoomFeedback','No se pudo invitar a ese usuario: '+(payload.message||'permiso de cámara/micrófono'),true);})
   .on('broadcast',{event:'live-request'},async({payload})=>{
     if(!isAdmin()||!liveIsBroadcasting||payload.to&&payload.to!==state.user.id)return;
     const pc=await liveCreatePeer(payload.from,true);const offer=await pc.createOffer();await pc.setLocalDescription(offer);liveSend('live-offer',{from:state.user.id,to:payload.from,sdp:pc.localDescription});
   }).on('broadcast',{event:'live-offer'},async({payload})=>{
     if(payload.to!==state.user.id||state.role==='admin')return;
-    const pc=await liveCreatePeer(payload.from,false);await pc.setRemoteDescription(payload.sdp);for(const c of (livePendingIce.get(payload.from)||[])){try{await pc.addIceCandidate(c);}catch(e){}}livePendingIce.delete(payload.from);const answer=await pc.createAnswer();await pc.setLocalDescription(answer);liveSend('live-answer',{from:state.user.id,to:payload.from,sdp:pc.localDescription});
+    const pc=await liveCreatePeer(payload.from,false);try{if(pc.signalingState!=='stable'&&pc.signalingState!=='have-remote-offer')return;await pc.setRemoteDescription(payload.sdp);for(const c of (livePendingIce.get(payload.from)||[])){try{await pc.addIceCandidate(c);}catch(e){}}livePendingIce.delete(payload.from);const answer=await pc.createAnswer();await pc.setLocalDescription(answer);liveSend('live-answer',{from:state.user.id,to:payload.from,sdp:pc.localDescription});}catch(err){console.warn('Renegociación Live',err);}
   }).on('broadcast',{event:'live-answer'},async({payload})=>{
     if(payload.to!==state.user.id)return;const pc=livePeers.get(payload.from);if(pc&&pc.signalingState==='have-local-offer'){await pc.setRemoteDescription(payload.sdp);for(const c of (livePendingIce.get(payload.from)||[])){try{await pc.addIceCandidate(c);}catch(e){}}livePendingIce.delete(payload.from);}
   }).on('broadcast',{event:'live-ice'},async({payload})=>{
