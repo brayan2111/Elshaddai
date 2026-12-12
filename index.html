@@ -3412,7 +3412,7 @@ const state = { user:null, profile:null, role:'guest', channel:null, presenceCha
 // Así cerrar sesión no puede acceder a ellas durante la inicialización asíncrona.
 const livePeers = new Map(), livePendingIce = new Map();
 let liveChannel = null, liveJoined = false, liveIsBroadcasting = false, liveReady = null, livePaused=false, liveMicMuted=false, liveScreenStream=null, liveGuestStream=null, liveGuestId=null;
-let liveGuestRemoteStreamId=null; const liveRemoteStreamCache=new Map();
+let liveGuestRemoteStreamId=null, liveMainRemoteStream=null; const liveRemoteStreamCache=new Map();
 const liveSend = (event,payload) => liveChannel?.send({type:'broadcast',event,payload});
 const ADMIN_ROLES = ['admin','administrator','administrador','superadmin','owner'];
 const ADMIN_EMAILS = ['shadday148@gmail.com'];
@@ -3939,10 +3939,28 @@ async function liveForwardGuestToPeer(peerId,pc,renegotiate=true){
 function livePlayRemoteVideo(video,stream){
   if(!video||!stream)return;
   video.autoplay=true;video.playsInline=true;video.setAttribute('playsinline','');video.setAttribute('webkit-playsinline','');
+  video.removeAttribute('hidden');video.hidden=false;video.style.display='block';
   if(video.srcObject!==stream)video.srcObject=stream;
-  video.hidden=false;
-  const play=()=>video.play?.().catch(()=>{});
+  const play=()=>video.play?.().catch(()=>{if(video.id==='liveGuestVideo')console.info('El vídeo del invitado está listo; el navegador puede requerir interacción para reproducirlo.');});
   if(video.readyState>=1)play();else video.onloadedmetadata=play;
+}
+function liveShowGuestTile(stream){
+  const tile=$('liveGuestVideo');if(!tile||!stream)return;
+  tile.muted=true;tile.autoplay=true;tile.playsInline=true;
+  livePlayRemoteVideo(tile,stream);
+  tile.hidden=false;tile.removeAttribute('hidden');tile.style.display='block';
+  tile.setAttribute('aria-label','Vídeo del invitado que participa en el Live');
+}
+function liveFindGuestStream(){
+  if(liveGuestRemoteStreamId){
+    const exact=liveRemoteStreamCache.get(liveGuestRemoteStreamId);
+    if(exact)return exact;
+  }
+  // Respaldo para navegadores móviles que recrean el MediaStream remoto con otro ID.
+  for(const [id,stream] of [...liveRemoteStreamCache.entries()].reverse()){
+    if(stream && stream!==liveMainRemoteStream && stream.getVideoTracks().some(t=>t.readyState==='live'))return stream;
+  }
+  return null;
 }
 async function liveCreatePeer(peerId,initiator){
   if(livePeers.has(peerId))return livePeers.get(peerId);
@@ -3962,23 +3980,32 @@ async function liveCreatePeer(peerId,initiator){
       for(const [otherId,otherPc] of livePeers){if(otherId!==peerId&&otherPc.connectionState!=='closed'){try{await liveForwardGuestToPeer(otherId,otherPc);}catch(err){console.warn('No se pudo retransmitir el invitado a',otherId,err);}}}
       liveGuestRemoteStreamId=liveGuestStream?.id||stream.id||null;liveSend('live-guest-state',{active:true,user:peerId,streamId:liveGuestRemoteStreamId});liveRefreshParticipants();return;
     }
-    const video=$('communityLiveVideo'),guestVideo=$('liveGuestVideo');
-    // Guardar cada MediaStream por ID: el invitado puede llegar antes que la cámara principal.
+    const video=$('communityLiveVideo');
+    // Guardar el flujo por ID; el estado de invitado puede llegar antes o después del vídeo.
     if(stream.id)liveRemoteStreamCache.set(stream.id,stream);
     const isGuest=!!(liveGuestRemoteStreamId&&stream.id===liveGuestRemoteStreamId);
-    if(isGuest&&guestVideo){
-      guestVideo.muted=true;livePlayRemoteVideo(guestVideo,stream);
-      if(video?.srcObject===stream){video.pause?.();video.srcObject=null;}
+    if(isGuest){
+      liveShowGuestTile(stream);
+      if(video?.srcObject===stream){video.pause?.();video.srcObject=null;liveMainRemoteStream=null;}
     }else if(video&&!video.srcObject){
-      video.muted=false;livePlayRemoteVideo(video,stream);
+      // El primer flujo recibido es la cámara principal; si el invitado llega primero,
+      // live-guest-state lo moverá a la miniatura al identificarlo.
+      liveMainRemoteStream=stream;video.muted=false;livePlayRemoteVideo(video,stream);
       video.play().catch(()=>{if($('communityLiveStatus'))$('communityLiveStatus').textContent='Toca el video para activar el sonido.';});
-    }else if(guestVideo&&stream!==video?.srcObject&&(!liveGuestRemoteStreamId||stream.id===liveGuestRemoteStreamId)){
-      guestVideo.muted=true;livePlayRemoteVideo(guestVideo,stream);
+    }else if(stream!==liveMainRemoteStream){
+      // Segundo flujo remoto = invitado retransmitido por el administrador.
+      liveShowGuestTile(stream);
     }
     if($('privateLivePlaceholder'))$('privateLivePlaceholder').hidden=true;liveSetStatus(true);
   };
   pc.onconnectionstatechange=()=>{if(['failed','closed','disconnected'].includes(pc.connectionState)){pc.close();livePeers.delete(peerId);}};
-  if(initiator&&state.localStream)state.localStream.getTracks().forEach(track=>pc.addTrack(track,state.localStream));
+  if(initiator&&state.localStream){
+    const sharedTrack=liveScreenStream?.getVideoTracks().find(t=>t.readyState==='live');
+    state.localStream.getTracks().forEach(track=>{
+      if(track.kind==='video'&&sharedTrack)pc.addTrack(sharedTrack,liveScreenStream);
+      else pc.addTrack(track,state.localStream);
+    });
+  }
   return pc;
 }
 async function liveStartBroadcast(){
@@ -4004,7 +4031,7 @@ async function liveStopBroadcast(){
       liveChannel.send({type:'broadcast',event:'live-chat-reset',payload:{at:Date.now()}})
     ]);
   }
-  liveClearChat();liveGuestId=null;liveGuestRemoteStreamId=null;liveRemoteStreamCache.clear();
+  liveClearChat();liveGuestId=null;liveGuestRemoteStreamId=null;liveMainRemoteStream=null;liveRemoteStreamCache.clear();
   if(liveGuestStream){liveGuestStream.getTracks().forEach(t=>t.stop());liveGuestStream=null;}
   const guestStage=$('liveGuestVideo');if(guestStage){guestStage.srcObject=null;guestStage.hidden=true;}
   if(liveScreenStream){liveScreenStream.getTracks().forEach(t=>t.stop());liveScreenStream=null;}
@@ -4044,7 +4071,7 @@ async function liveCloseSession(){
     try{await liveChannel.untrack();}catch(e){}
     try{await supabase.removeChannel(liveChannel);}catch(e){console.warn('No se pudo retirar el canal Live:',e);}
   }
-  liveChannel=null;liveJoined=false;liveReady=null;liveIsBroadcasting=false;
+  liveChannel=null;liveJoined=false;liveReady=null;liveIsBroadcasting=false;liveMainRemoteStream=null;liveRemoteStreamCache.clear();
 }
 async function liveJoin(){
   if(!configured||!state.user||liveJoined)return;
@@ -4086,11 +4113,11 @@ async function liveJoin(){
     if(payload.user===state.user?.id&&$('communityLiveStatus'))$('communityLiveStatus').textContent=payload.active?'Estás participando en el Live.':'Ya no estás en el escenario.';
     if(state.role!=='admin'&&payload.active){
       liveGuestRemoteStreamId=payload.streamId||liveGuestRemoteStreamId;
-      const guestStream=liveGuestRemoteStreamId?liveRemoteStreamCache.get(liveGuestRemoteStreamId):null;
+      const guestStream=liveFindGuestStream();
       if(guestStream){
-        const main=$('communityLiveVideo'),tile=$('liveGuestVideo');
-        if(main?.srcObject===guestStream){main.pause?.();main.srcObject=null;}
-        if(tile){tile.muted=true;livePlayRemoteVideo(tile,guestStream);}
+        const main=$('communityLiveVideo');
+        if(main?.srcObject===guestStream){main.pause?.();main.srcObject=null;liveMainRemoteStream=null;}
+        liveShowGuestTile(guestStream);
       }
       if($('communityLiveStatus'))$('communityLiveStatus').textContent='Un invitado está participando en el Live.';
     }else if(!payload.active){
@@ -4117,9 +4144,56 @@ async function liveJoin(){
 }
 async function liveTogglePause(){if(!isAdmin()||!liveIsBroadcasting||!state.localStream)return;livePaused=!livePaused;state.localStream.getTracks().forEach(t=>t.enabled=!livePaused&&(t.kind!=='audio'||!liveMicMuted));liveScreenStream?.getTracks().forEach(t=>t.enabled=!livePaused);liveSend('live-pause',{paused:livePaused});if($('pauseAdminLiveRoom'))$('pauseAdminLiveRoom').textContent=livePaused?'Reanudar Live':'Pausar Live';feedback('adminLiveRoomFeedback',livePaused?'Live pausado.':'Live reanudado.');}
 function liveToggleMute(){if(!isAdmin()||!state.localStream)return;liveMicMuted=!liveMicMuted;state.localStream.getAudioTracks().forEach(t=>t.enabled=!liveMicMuted&&!livePaused);if($('muteAdminLiveRoom'))$('muteAdminLiveRoom').textContent=liveMicMuted?'Activar micrófono':'Silenciar micrófono';feedback('adminLiveRoomFeedback',liveMicMuted?'Micrófono silenciado.':'Micrófono activado.');}
-function liveScreenShareSupported(){return !!(window.isSecureContext&&navigator.mediaDevices&&typeof navigator.mediaDevices.getDisplayMedia==='function');}
-function liveUpdateScreenShareAvailability(){const btn=$('shareScreenLiveRoom');if(!btn)return;const supported=liveScreenShareSupported();btn.disabled=!liveIsBroadcasting;btn.title=supported?'Compartir la pantalla de este dispositivo':'Este navegador no ofrece captura de pantalla web; pulsa para ver la explicación';const small=btn.querySelector('small');if(small)small.textContent=liveScreenStream?'Dejar de compartir':'Compartir pantalla';}
-async function liveToggleScreenShare(){if(!isAdmin()||!state.localStream)return;if(!liveScreenShareSupported()){feedback('adminLiveRoomFeedback','Este navegador no ofrece compartir pantalla desde páginas web (getDisplayMedia). No es un problema de tu cuenta. Puedes transmitir tu cámara desde el teléfono; para compartir pantalla usa un navegador/dispositivo compatible.',true);liveUpdateScreenShareAvailability();return;}try{if(liveScreenStream){liveScreenStream.getTracks().forEach(t=>t.stop());return;}liveScreenStream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});const screenTrack=liveScreenStream.getVideoTracks()[0];for(const pc of livePeers.values()){const sender=pc.getSenders().find(x=>x.track?.kind==='video');if(sender)await sender.replaceTrack(screenTrack);}const stage=$('communityLiveVideo');if(stage){stage.srcObject=liveScreenStream;stage.play().catch(()=>{});}screenTrack.onended=async()=>{const cam=state.localStream?.getVideoTracks()[0];for(const pc of livePeers.values()){const sender=pc.getSenders().find(x=>x.track?.kind==='video');if(sender&&cam)await sender.replaceTrack(cam);}if(stage){stage.srcObject=state.localStream;stage.play().catch(()=>{});}liveScreenStream=null;liveUpdateScreenShareAvailability();};liveUpdateScreenShareAvailability();}catch(err){feedback('adminLiveRoomFeedback','No se pudo compartir la pantalla: '+(err.message||'permiso denegado'),true);}}
+function liveGetDisplayMedia(){
+  if(navigator.mediaDevices&&typeof navigator.mediaDevices.getDisplayMedia==='function')return navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices);
+  // Compatibilidad con implementaciones antiguas que exponen la función en navigator.
+  const legacy=navigator.getDisplayMedia||navigator.webkitGetDisplayMedia;
+  return typeof legacy==='function'?legacy.bind(navigator):null;
+}
+function liveScreenShareSupported(){return !!(window.isSecureContext&&liveGetDisplayMedia());}
+function liveUpdateScreenShareAvailability(){
+  const btn=$('shareScreenLiveRoom');if(!btn)return;
+  const supported=liveScreenShareSupported();btn.disabled=!liveIsBroadcasting;
+  btn.title=supported?'Compartir la pantalla de este dispositivo':'La captura de pantalla depende del navegador móvil y puede no estar disponible';
+  const small=btn.querySelector('small');if(small)small.textContent=liveScreenStream?'Dejar de compartir':'Compartir pantalla';
+}
+async function liveToggleScreenShare(){
+  if(!isAdmin()||!state.localStream)return;
+  if(liveScreenStream){liveScreenStream.getTracks().forEach(t=>t.stop());return;}
+  const capture=liveGetDisplayMedia();
+  if(!window.isSecureContext||!capture){
+    const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    feedback('adminLiveRoomFeedback',ios
+      ?'Safari en iPhone/iPad no permite compartir la pantalla desde esta página web. Puedes seguir transmitiendo tu cámara; para compartir pantalla se necesita una app o navegador que ofrezca captura de pantalla.'
+      :'Este navegador del teléfono no ofrece compartir pantalla web. Prueba Chrome actualizado en Android y abre la página mediante HTTPS. Si getDisplayMedia no está disponible en el navegador, ninguna página web puede activar esa función por código.',true);
+    liveUpdateScreenShareAvailability();return;
+  }
+  try{
+    // La llamada se hace directamente desde el toque del botón para conservar el permiso del navegador.
+    const capturePromise=capture({video:{frameRate:{ideal:15,max:30}},audio:false});
+    liveScreenStream=await capturePromise;
+    const screenTrack=liveScreenStream.getVideoTracks()[0];
+    if(!screenTrack)throw new Error('El navegador no entregó una pista de pantalla.');
+    for(const pc of livePeers.values()){
+      const sender=pc.getSenders().find(x=>x.track?.kind==='video');
+      if(sender)await sender.replaceTrack(screenTrack);
+    }
+    const stage=$('communityLiveVideo');if(stage){stage.srcObject=liveScreenStream;stage.muted=true;stage.play().catch(()=>{});}
+    screenTrack.onended=async()=>{
+      const cam=state.localStream?.getVideoTracks()[0];
+      for(const pc of livePeers.values()){
+        const sender=pc.getSenders().find(x=>x.track?.kind==='video');
+        if(sender&&cam)try{await sender.replaceTrack(cam);}catch(e){console.warn('No se pudo restaurar la cámara:',e);}
+      }
+      if(stage&&state.localStream){stage.srcObject=state.localStream;stage.play().catch(()=>{});}
+      liveScreenStream=null;liveUpdateScreenShareAvailability();
+    };
+    liveUpdateScreenShareAvailability();feedback('adminLiveRoomFeedback','Estás compartiendo la pantalla. Para terminar, usa el control del navegador o pulsa de nuevo el botón.');
+  }catch(err){
+    liveScreenStream?.getTracks().forEach(t=>t.stop());liveScreenStream=null;
+    feedback('adminLiveRoomFeedback','No se pudo compartir la pantalla: '+(err.message||'permiso denegado'),true);liveUpdateScreenShareAvailability();
+  }
+}
 function livePromoteUser(id){if(!isAdmin()||!liveIsBroadcasting||!id)return;liveGuestId=id;liveSend('live-guest-invite',{to:id,admin:state.user.id,active:true});liveRefreshParticipants();setTimeout(liveRefreshParticipants,250);setTimeout(liveRefreshParticipants,800);}
 function liveDemoteUser(id){if(!isAdmin()||!id)return;liveSend('live-guest-invite',{to:id,admin:state.user.id,active:false});liveSend('live-guest-state',{active:false,user:id});liveRefreshParticipants();feedback('adminLiveRoomFeedback','El usuario ha sido retirado del escenario.');}
 if($('pauseAdminLiveRoom'))$('pauseAdminLiveRoom').addEventListener('click',liveTogglePause);
@@ -4229,6 +4303,21 @@ for(const id of ['comunidad','mensajes','admin']){const el=$(id);if(el)new Mutat
 @media(max-width:420px){
   .top-logout-btn{min-width:104px!important;padding:7px 7px!important;gap:5px!important}
   .top-logout-btn span:last-child{font-size:.66rem!important}
+}
+</style>
+
+
+<style id="shaddai-live-guest-mobile-fix">
+/* Miniatura del invitado: se muestra al recibir su vídeo, también en teléfonos. */
+#live-comunidad .private-live-video-wrap{position:relative;isolation:isolate}
+#live-comunidad .private-live-video-wrap #liveGuestVideo:not([hidden]){
+  display:block!important;position:absolute!important;z-index:8!important;right:12px!important;bottom:12px!important;
+  width:clamp(112px,28%,230px)!important;height:auto!important;aspect-ratio:16/9!important;max-height:none!important;
+  object-fit:cover!important;background:#05080c;border:2px solid #e0c18a;border-radius:12px;
+  box-shadow:0 8px 26px #000b;pointer-events:none
+}
+@media(max-width:560px){
+ #live-comunidad .private-live-video-wrap #liveGuestVideo:not([hidden]){right:8px!important;bottom:8px!important;width:38%!important;max-width:160px!important;min-width:108px!important;border-width:2px;border-radius:9px}
 }
 </style>
 
