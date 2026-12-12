@@ -3960,7 +3960,7 @@ function liveShowRemoteMusic(videoId,title,startAt){
   if(!videoId)return;liveRemoteMusicId=videoId;liveMusicCurrent={videoId,title:title||'',paused:false,startAt:startAt||Date.now()};
   const wrap=$('liveRemoteMusic');if(!wrap)return;wrap.hidden=false;wrap.innerHTML='';if(liveRemoteMusicStartTimer)clearTimeout(liveRemoteMusicStartTimer);
   const label=document.createElement('b');label.textContent='♫ Música del Live'+(title?' · '+title:'');wrap.append(label);
-  const launch=()=>{if(liveRemoteMusicId!==videoId||!wrap.isConnected)return;const frame=document.createElement('iframe');frame.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(videoId)+'?autoplay='+(liveMusicCurrent.paused?'0':'1')+'&playsinline=1&controls=1&rel=0&enablejsapi=1&origin='+encodeURIComponent(location.origin);frame.title='Música compartida en el Live';frame.allow='autoplay; encrypted-media; picture-in-picture';frame.allowFullscreen=true;frame.onload=()=>{if(liveMusicCurrent.paused)liveMusicPostCommand('pause','remote');};const note=document.createElement('small');note.textContent='La música se controla desde la administración del Live. Si el navegador bloquea el inicio, pulse reproducir.';wrap.append(frame,note);};
+  const launch=()=>{if(liveRemoteMusicId!==videoId||!wrap.isConnected)return;const elapsed=Math.max(0,(Date.now()-(Number(startAt)||Date.now()))/1000);const seek=Math.floor(elapsed);const frame=document.createElement('iframe');frame.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(videoId)+'?autoplay='+(liveMusicCurrent.paused?'0':'1')+'&start='+seek+'&playsinline=1&controls=1&rel=0&enablejsapi=1&origin='+encodeURIComponent(location.origin);frame.title='Música compartida en el Live';frame.allow='autoplay; encrypted-media; picture-in-picture';frame.allowFullscreen=true;frame.onload=()=>{const correctPosition=()=>{const currentElapsed=Math.max(0,(Date.now()-(Number(startAt)||Date.now()))/1000);try{frame.contentWindow.postMessage(JSON.stringify({event:'command',func:'seekTo',args:[currentElapsed,true]}),'*');if(liveMusicCurrent.paused)liveMusicPostCommand('pause','remote');}catch(e){}};setTimeout(correctPosition,700);setTimeout(correctPosition,1800);};const note=document.createElement('small');note.textContent='La música sigue la misma posición de reproducción para todos. Si el navegador bloquea el inicio, pulse reproducir.';wrap.append(frame,note);};
   // Insertar el reproductor inmediatamente; retrasarlo puede hacer que el navegador bloquee autoplay.
   launch();
 }
@@ -4014,10 +4014,10 @@ function liveShowGuestTile(stream){
 function livePlayGuestAudio(stream){
   if(!stream||!stream.getAudioTracks().some(track=>track.readyState==='live'))return;
   let audioEl=$('liveGuestAudio');
-  if(!audioEl){audioEl=document.createElement('audio');audioEl.id='liveGuestAudio';audioEl.autoplay=true;audioEl.playsInline=true;audioEl.setAttribute('playsinline','');audioEl.style.cssText='position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;';$('live-comunidad')?.appendChild(audioEl);}
+  if(!audioEl){audioEl=document.createElement('audio');audioEl.id='liveGuestAudio';audioEl.autoplay=true;audioEl.playsInline=true;audioEl.setAttribute('playsinline','');audioEl.setAttribute('aria-label','Audio de la videollamada');audioEl.style.cssText='position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;';$('live-comunidad')?.appendChild(audioEl);}
   if(audioEl.srcObject!==stream)audioEl.srcObject=stream;
   audioEl.muted=false;audioEl.volume=1;
-  const attempt=()=>audioEl.play().catch(()=>{if($('communityLiveStatus'))$('communityLiveStatus').textContent='El audio del invitado está listo. Toca la pantalla para activar el sonido.';});
+  const attempt=()=>audioEl.play().catch(()=>{if($('communityLiveStatus'))$('communityLiveStatus').textContent='El audio está listo. Toca una vez el video para activar el sonido.';});
   if(audioEl.readyState>=1)attempt();else audioEl.onloadedmetadata=attempt;
 }
 function liveClearGuestAudio(){const audioEl=$('liveGuestAudio');if(audioEl){audioEl.pause();audioEl.srcObject=null;}}
@@ -4058,10 +4058,9 @@ async function liveCreatePeer(peerId,initiator){
       liveShowGuestTile(stream);livePlayGuestAudio(stream);
       if(video?.srcObject===stream){video.pause?.();video.srcObject=null;liveMainRemoteStream=null;}
     }else if(video&&!video.srcObject){
-      // El primer flujo recibido es la cámara principal; si el invitado llega primero,
-      // live-guest-state lo moverá a la miniatura al identificarlo.
-      liveMainRemoteStream=stream;video.muted=false;livePlayRemoteVideo(video,stream);
-      video.play().catch(()=>{if($('communityLiveStatus'))$('communityLiveStatus').textContent='Toca el video para activar el sonido.';});
+      // El primer flujo es el del administrador. Separar audio y vídeo evita que
+      // el navegador silencie el micrófono al mantener el video en segundo plano.
+      liveMainRemoteStream=stream;video.muted=true;livePlayRemoteVideo(video,stream);livePlayGuestAudio(stream);
     }else if(stream!==liveMainRemoteStream){
       // Segundo flujo remoto = invitado retransmitido por el administrador.
       liveShowGuestTile(stream);livePlayGuestAudio(stream);
@@ -4083,8 +4082,8 @@ async function liveAcquireCameraStream(){
   // Limpiar una captura anterior que haya quedado abierta por una salida inesperada.
   if(state.localStream){state.localStream.getTracks().forEach(t=>{try{t.stop();}catch(e){}});state.localStream=null;}
   const attempts=[
-    {video:{facingMode:{ideal:'user'},width:{ideal:640},height:{ideal:480},aspectRatio:{ideal:4/3},frameRate:{ideal:24},resizeMode:{ideal:'none'},zoom:{ideal:1}},audio:true},
-    {video:{width:{ideal:640},height:{ideal:480},aspectRatio:{ideal:4/3},resizeMode:{ideal:'none'},zoom:{ideal:1}},audio:true},
+    {video:{facingMode:{ideal:'user'},width:{ideal:640},height:{ideal:480},aspectRatio:{ideal:4/3},frameRate:{ideal:24},resizeMode:{ideal:'none'},zoom:{ideal:1}},audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}},
+    {video:{width:{ideal:640},height:{ideal:480},aspectRatio:{ideal:4/3},resizeMode:{ideal:'none'},zoom:{ideal:1}},audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}},
     {video:{width:{ideal:640},height:{ideal:480},aspectRatio:{ideal:4/3},resizeMode:{ideal:'none'}},audio:false}
   ];
   let lastError=null;
@@ -4106,7 +4105,7 @@ async function liveAcquireCameraStream(){
           }
         }catch(zoomError){console.info('La cámara no permite ajustar el zoom desde el navegador:',zoomError);}
         // Si el navegador no pudo abrir el micrófono junto con la cámara, intentarlo por separado.
-        if(!stream.getAudioTracks().length&&constraints.audio===false){try{const mic=await navigator.mediaDevices.getUserMedia({audio:true});mic.getAudioTracks().forEach(t=>stream.addTrack(t));}catch(e){console.warn('El micrófono no pudo activarse; se iniciará con vídeo:',e);}}
+        if(!stream.getAudioTracks().length){try{const mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});mic.getAudioTracks().forEach(t=>stream.addTrack(t));}catch(e){console.warn('El micrófono no pudo activarse:',e);}}
         return stream;
       }
       stream.getTracks().forEach(t=>t.stop());
@@ -4191,7 +4190,7 @@ async function liveJoin(){
     liveSetStatus(!!payload.active);if(state.role!=='admin')liveIsBroadcasting=!!payload.active;
     if(payload.active&&state.role!=='admin')liveSend('live-request',{from:state.user.id,to:payload.admin||null});if(state.role==='admin')liveRefreshParticipants();
     if(!payload.active){liveClearChat();liveBannedUsers.clear();liveClearGuestAudio();liveStopRemoteMusic();const chatInput=$('privateLiveChatInput');if(chatInput){chatInput.disabled=false;chatInput.placeholder='Escriba un mensaje…';}const chatSend=$('privateLiveChatForm')?.querySelector('button[type=submit]');if(chatSend)chatSend.disabled=false;if(state.role!=='admin'&&liveGuestStream){liveGuestStream.getTracks().forEach(t=>t.stop());liveGuestStream=null;}for(const pc of livePeers.values())pc.close();livePeers.clear();const v=$('communityLiveVideo');if(v){v.srcObject=null;v.pause();}const gv=$('liveGuestVideo');if(gv){gv.srcObject=null;gv.hidden=true;}if($('privateLivePlaceholder'))$('privateLivePlaceholder').hidden=false;if(state.role==='admin'){liveIsBroadcasting=false;liveSetAdminControls(false);}}
-  }).on('broadcast',{event:'live-status-request'},()=>{if(isAdmin()&&liveIsBroadcasting)liveSend('live-status',{active:true,admin:state.user.id,name:liveName(),at:Date.now()});})
+  }).on('broadcast',{event:'live-status-request'},()=>{if(isAdmin()&&liveIsBroadcasting){liveSend('live-status',{active:true,admin:state.user.id,name:liveName(),at:Date.now()});if(liveMusicCurrent.videoId)liveSend('live-music',{videoId:liveMusicCurrent.videoId,title:liveMusicCurrent.title,startAt:liveMusicCurrent.startAt||Date.now()});}})
   .on('broadcast',{event:'live-chat-reset'},()=>liveClearChat())
   .on('broadcast',{event:'live-pause'},({payload})=>{liveSetPauseOverlay(!!payload.paused);if($('communityLiveStatus'))$('communityLiveStatus').textContent=payload.paused?'El administrador ha pausado el Live.':'Transmisión activa. Ya puede participar en el chat.';})
   .on('broadcast',{event:'live-guest-invite'},async({payload})=>{
@@ -4221,7 +4220,12 @@ async function liveJoin(){
       if($('communityLiveStatus'))$('communityLiveStatus').textContent='Has aceptado participar en el Live.';liveInvitePending.delete(inviteKey);
     }catch(err){liveGuestStream?.getTracks().forEach(t=>t.stop());liveGuestStream=null;liveSend('live-guest-error',{to:payload.admin,from:state.user.id,message:err.message});liveInvitePending.delete(inviteKey);}
   })
-  .on('broadcast',{event:'live-guest-offer'},async({payload})=>{if(payload.to!==state.user.id||state.role!=='admin')return;let pc=livePeers.get(payload.from);if(!pc)pc=await liveCreatePeer(payload.from,false);try{await pc.setRemoteDescription(payload.sdp);const answer=await pc.createAnswer();await pc.setLocalDescription(answer);liveSend('live-guest-answer',{from:state.user.id,to:payload.from,sdp:pc.localDescription});if(liveGuestId===payload.from&&(!liveGuestStream||liveGuestStream.getTracks().every(t=>t.readyState==='ended'))){for(const [otherId,otherPc] of livePeers){if(otherId===payload.from)continue;for(const sender of otherPc.getSenders()){if(sender.track&&liveGuestStream?.getTracks().some(t=>t.id===sender.track.id))otherPc.removeTrack(sender);}if(otherPc.signalingState==='stable'){const offer=await otherPc.createOffer();await otherPc.setLocalDescription(offer);liveSend('live-offer',{from:state.user.id,to:otherId,sdp:otherPc.localDescription});}}liveGuestId=null;liveGuestStream=null;const gv=$('liveGuestVideo');if(gv){gv.srcObject=null;gv.hidden=true;}liveRefreshParticipants();}}catch(err){console.warn('No se pudo actualizar la conexión del invitado',err);}})
+  .on('broadcast',{event:'live-guest-offer'},async({payload})=>{if(payload.to!==state.user.id||state.role!=='admin')return;let pc=livePeers.get(payload.from);if(!pc)pc=await liveCreatePeer(payload.from,false);try{await pc.setRemoteDescription(payload.sdp);
+    // El invitado inicia la negociación al aceptar. Añadir aquí cámara y micrófono del administrador
+    // para que la respuesta WebRTC sea bidireccional desde el primer intercambio.
+    if(state.localStream){for(const track of state.localStream.getTracks()){if(track.readyState==='live'&&!pc.getSenders().some(sender=>sender.track?.id===track.id))pc.addTrack(track,state.localStream);}}
+    const answer=await pc.createAnswer();await pc.setLocalDescription(answer);liveSend('live-guest-answer',{from:state.user.id,to:payload.from,sdp:pc.localDescription});
+    if(liveGuestId===payload.from&&(!liveGuestStream||liveGuestStream.getTracks().every(t=>t.readyState==='ended'))){for(const [otherId,otherPc] of livePeers){if(otherId===payload.from)continue;for(const sender of otherPc.getSenders()){if(sender.track&&liveGuestStream?.getTracks().some(t=>t.id===sender.track.id))otherPc.removeTrack(sender);}if(otherPc.signalingState==='stable'){const offer=await otherPc.createOffer();await otherPc.setLocalDescription(offer);liveSend('live-offer',{from:state.user.id,to:otherId,sdp:otherPc.localDescription});}}liveGuestId=null;liveGuestStream=null;const gv=$('liveGuestVideo');if(gv){gv.srcObject=null;gv.hidden=true;}liveRefreshParticipants();}}catch(err){console.warn('No se pudo actualizar la conexión del invitado',err);}})
   .on('broadcast',{event:'live-guest-answer'},async({payload})=>{if(payload.to!==state.user.id)return;const pc=livePeers.get(payload.from);if(pc&&pc.signalingState==='have-local-offer')await pc.setRemoteDescription(payload.sdp);})
   .on('broadcast',{event:'live-guest-state'},({payload})=>{
     if(payload.user===state.user?.id&&$('communityLiveStatus'))$('communityLiveStatus').textContent=payload.active?'Estás participando en el Live.':'Ya no estás en el escenario.';
@@ -4259,7 +4263,7 @@ async function liveJoin(){
     .on('broadcast',{event:'live-music-control'},({payload})=>{if(state.role==='admin')return;if(payload.action==='stop')liveStopRemoteMusic();else{liveMusicPostCommand(payload.action,'remote');liveMusicCurrent.paused=payload.action==='pause';}})
     .on('broadcast',{event:'live-reaction'},({payload})=>liveAppendMessage({...payload,kind:'reaction'}))
     .on('presence',{event:'sync'},()=>{const n=Object.keys(liveChannel.presenceState()).length;if($('privateLiveViewers'))$('privateLiveViewers').textContent=n+' conectados';liveRefreshParticipants();});
-  liveReady=new Promise(resolve=>{liveChannel.subscribe(async status=>{if(status==='SUBSCRIBED'){await liveChannel.track({name:liveName(),role:state.role,joined_at:new Date().toISOString()});liveRefreshParticipants();if(state.role==='admin'&&$('liveParticipantsPanel'))$('liveParticipantsPanel').hidden=false;setTimeout(liveRefreshParticipants,350);setTimeout(liveRefreshParticipants,1100);if(state.role!=='admin')liveSend('live-status-request',{from:state.user.id,at:Date.now()});else liveSend('live-status',{active:liveIsBroadcasting,admin:state.user.id});resolve(true);}else if(['CHANNEL_ERROR','TIMED_OUT'].includes(status)){if($('communityLiveStatus'))$('communityLiveStatus').textContent='No se pudo conectar a la sala. Revise la conexión de Supabase Realtime.';resolve(false);}});});
+  liveReady=new Promise(resolve=>{liveChannel.subscribe(async status=>{if(status==='SUBSCRIBED'){await liveChannel.track({name:liveName(),role:state.role,joined_at:new Date().toISOString()});liveRefreshParticipants();if(state.role==='admin'&&$('liveParticipantsPanel'))$('liveParticipantsPanel').hidden=false;setTimeout(liveRefreshParticipants,350);setTimeout(liveRefreshParticipants,1100);if(state.role!=='admin'){liveSend('live-status-request',{from:state.user.id,at:Date.now()});setTimeout(()=>{if(liveJoined&&!liveIsBroadcasting)liveSend('live-status-request',{from:state.user.id,at:Date.now()});},700);setTimeout(()=>{if(liveJoined&&!liveIsBroadcasting)liveSend('live-status-request',{from:state.user.id,at:Date.now()});},1800);}else liveSend('live-status',{active:liveIsBroadcasting,admin:state.user.id});resolve(true);}else if(['CHANNEL_ERROR','TIMED_OUT'].includes(status)){if($('communityLiveStatus'))$('communityLiveStatus').textContent='No se pudo conectar a la sala. Revise la conexión de Supabase Realtime.';resolve(false);}});});
 }
 function liveSetPauseOverlay(paused){const wrap=document.querySelector('#live-comunidad .private-live-video-wrap');if(!wrap)return;let overlay=$('livePauseOverlay');if(!overlay){overlay=document.createElement('div');overlay.id='livePauseOverlay';overlay.textContent='Ⅱ  LIVE EN PAUSA';wrap.append(overlay);}overlay.hidden=!paused;}
 async function liveTogglePause(){if(!isAdmin()||!liveIsBroadcasting||!state.localStream)return;livePaused=!livePaused;state.localStream.getTracks().forEach(t=>t.enabled=!livePaused&&(t.kind!=='audio'||!liveMicMuted));liveScreenStream?.getTracks().forEach(t=>t.enabled=!livePaused);liveSend('live-pause',{paused:livePaused});liveSetPauseOverlay(livePaused);if($('pauseAdminLiveRoom'))$('pauseAdminLiveRoom').textContent=livePaused?'Reanudar Live':'Pausar Live';feedback('adminLiveRoomFeedback',livePaused?'Live pausado.':'Live reanudado.');}
@@ -4320,6 +4324,7 @@ if($('pauseAdminLiveRoom'))$('pauseAdminLiveRoom').addEventListener('click',live
 if($('muteAdminLiveRoom'))$('muteAdminLiveRoom').addEventListener('click',liveToggleMute);
 if($('shareScreenLiveRoom'))$('shareScreenLiveRoom').addEventListener('click',liveToggleScreenShare);liveUpdateScreenShareAvailability();
 $('communityLiveVideo')?.addEventListener('click',()=>{const a=$('liveGuestAudio');if(a)a.play().catch(()=>{});const v=$('communityLiveVideo');if(v&&v.srcObject)v.play().catch(()=>{});});
+document.addEventListener('pointerdown',()=>{const a=$('liveGuestAudio');if(a&&a.srcObject&&a.paused)a.play().catch(()=>{});},{passive:true});
 document.addEventListener('click',e=>{const music=e.target.closest('[data-live-music-action]');if(music)liveMusicCommand(music.dataset.liveMusicAction);const up=e.target.closest('[data-live-promote]');if(up)livePromoteUser(up.dataset.livePromote);const down=e.target.closest('[data-live-demote]');if(down)liveDemoteUser(down.dataset.liveDemote);const del=e.target.closest('[data-live-delete]');if(del&&isAdmin()){const id=del.dataset.liveDelete;if(id){liveSend('live-chat-delete',{messageId:id});liveRemoveMessage(id);}}const ban=e.target.closest('[data-live-ban]');if(ban&&isAdmin()){const userId=ban.dataset.liveBan;if(userId&&confirm('¿Banear a esta persona del chat de esta transmisión?')){liveSend('live-chat-ban',{userId,by:state.user.id});liveSend('live-user-kick',{userId,by:state.user.id});liveBannedUsers.add(userId);document.querySelectorAll('#privateLiveMessages [data-user-id]').forEach(node=>{if(node.dataset.userId===userId)node.remove();});feedback('adminLiveRoomFeedback','La persona fue baneada del chat de este Live.');}}});
 if($('startAdminLive'))$('startAdminLive').addEventListener('click',liveStartBroadcast);
 if($('stopAdminLive'))$('stopAdminLive').addEventListener('click',liveStopBroadcast);
