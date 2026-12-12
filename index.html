@@ -3900,8 +3900,8 @@ supabase?.auth.onAuthStateChange(async(event,session)=>{
 // Sala Live WebRTC + chat/reacciones en tiempo real mediante Supabase Realtime.
 
 function liveClearChat(){const box=$('privateLiveMessages');if(box)box.innerHTML='<p class="empty-state">Los mensajes aparecerán aquí.</p>'; }
-function liveSetAdminControls(active){['pauseAdminLiveRoom','muteAdminLiveRoom'].forEach(id=>{if($(id))$(id).disabled=!active;});if($('shareScreenLiveRoom'))$('shareScreenLiveRoom').disabled=!active;if($('startAdminLiveRoom'))$('startAdminLiveRoom').disabled=!!active;if($('stopAdminLiveRoom'))$('stopAdminLiveRoom').disabled=!active;if($('adminLiveIdleActions'))$('adminLiveIdleActions').hidden=!!active;if($('adminLiveActiveActions'))$('adminLiveActiveActions').hidden=!active;if($('liveParticipantsPanel'))$('liveParticipantsPanel').hidden=!active;}
-function liveRefreshParticipants(){const box=$('liveAdminParticipants');if(!box||!isAdmin()||!liveChannel)return;const all=liveChannel.presenceState();const rows=[];for(const [key,entries] of Object.entries(all)){if(key===state.user?.id)continue;const entry=entries?.[0]||{};const name=entry.name||'Miembro';const isGuest=key===liveGuestId;rows.push(`<div class="live-admin-participant"><span>${esc(name)}${isGuest?' · En Live':''}</span>${liveIsBroadcasting?(isGuest?`<button class="btn ghost sm" data-live-demote="${esc(key)}">Retirar</button>`:(!liveGuestId?`<button class="btn gold sm" data-live-promote="${esc(key)}">Invitar al Live</button>`:'<small>En espera</small>')):''}</div>`);}box.innerHTML=rows.join('')||'<span class="muted">No hay espectadores conectados todavía.</span>';}
+function liveSetAdminControls(active){['pauseAdminLiveRoom','muteAdminLiveRoom'].forEach(id=>{if($(id))$(id).disabled=!active;});if($('shareScreenLiveRoom'))$('shareScreenLiveRoom').disabled=!active;if($('startAdminLiveRoom'))$('startAdminLiveRoom').disabled=!!active;if($('stopAdminLiveRoom'))$('stopAdminLiveRoom').disabled=!active;if($('adminLiveIdleActions'))$('adminLiveIdleActions').hidden=!!active;if($('adminLiveActiveActions'))$('adminLiveActiveActions').hidden=!active;if($('liveParticipantsPanel'))$('liveParticipantsPanel').hidden=!isAdmin();}
+function liveRefreshParticipants(){const box=$('liveAdminParticipants');if(!box||!isAdmin()||!liveChannel)return;const panel=$('liveParticipantsPanel');if(panel)panel.hidden=false;const all=liveChannel.presenceState();const rows=[];for(const [key,entries] of Object.entries(all)){if(key===state.user?.id)continue;const entry=entries?.[0]||{};const name=entry.name||'Miembro';const isGuest=key===liveGuestId;rows.push(`<div class="live-admin-participant"><span>${esc(name)}${isGuest?' · En Live':''}</span>${isGuest?`<button class="btn ghost sm" data-live-demote="${esc(key)}">Retirar</button>`:(!liveGuestId?`<button class="btn gold sm" data-live-promote="${esc(key)}">Invitar al Live</button>`:'<small>En espera</small>')}</div>`);}box.innerHTML=rows.join('')||'<span class="muted">No hay espectadores conectados todavía.</span>'; }
 const liveName = () => {const n=String(state.profile?.full_name||'').trim();if(state.role==='admin')return (!n||/^(miembro|member|administrador|administración)$/i.test(n))?'Administrador':n.slice(0,45);return n||state.profile?.username||'Miembro';};
 function liveAppendMessage(payload){
   const box=$('privateLiveMessages'); if(!box)return;
@@ -3974,9 +3974,9 @@ async function liveCreatePeer(peerId,initiator){
     const stream=(e.streams&&e.streams[0])||new MediaStream([e.track]);
     if(state.role==='admin'){
       // El administrador recibe al invitado una sola vez y retransmite sus pistas a TODOS los espectadores.
-      if(liveGuestId!==peerId){liveGuestId=peerId;liveGuestStream=stream;}
+      if(liveGuestId!==peerId||!liveGuestStream){liveGuestId=peerId;liveGuestStream=stream;}
       else if(liveGuestStream!==stream){for(const track of stream.getTracks())if(!liveGuestStream.getTracks().some(t=>t.id===track.id))liveGuestStream.addTrack(track);}
-      const guestVideo=$('liveGuestVideo');livePlayRemoteVideo(guestVideo,liveGuestStream);
+      const guestVideo=$('liveGuestVideo');liveShowGuestTile(liveGuestStream);
       for(const [otherId,otherPc] of livePeers){if(otherId!==peerId&&otherPc.connectionState!=='closed'){try{await liveForwardGuestToPeer(otherId,otherPc);}catch(err){console.warn('No se pudo retransmitir el invitado a',otherId,err);}}}
       liveGuestRemoteStreamId=liveGuestStream?.id||stream.id||null;liveSend('live-guest-state',{active:true,user:peerId,streamId:liveGuestRemoteStreamId});liveRefreshParticipants();return;
     }
@@ -4008,14 +4008,38 @@ async function liveCreatePeer(peerId,initiator){
   }
   return pc;
 }
+async function liveAcquireCameraStream(){
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error('Este navegador no permite acceder a la cámara. Abre la página en Chrome/Safari actualizado mediante HTTPS.');
+  // Limpiar una captura anterior que haya quedado abierta por una salida inesperada.
+  if(state.localStream){state.localStream.getTracks().forEach(t=>{try{t.stop();}catch(e){}});state.localStream=null;}
+  const attempts=[
+    {video:{facingMode:{ideal:'user'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24}},audio:true},
+    {video:true,audio:true},
+    {video:true,audio:false}
+  ];
+  let lastError=null;
+  for(const constraints of attempts){
+    try{
+      const stream=await navigator.mediaDevices.getUserMedia(constraints);
+      if(stream.getVideoTracks().length){
+        // Si el navegador no pudo abrir el micrófono junto con la cámara, intentarlo por separado.
+        if(!stream.getAudioTracks().length&&constraints.audio===false){try{const mic=await navigator.mediaDevices.getUserMedia({audio:true});mic.getAudioTracks().forEach(t=>stream.addTrack(t));}catch(e){console.warn('El micrófono no pudo activarse; se iniciará con vídeo:',e);}}
+        return stream;
+      }
+      stream.getTracks().forEach(t=>t.stop());
+    }catch(err){lastError=err;console.warn('Intento de cámara Live fallido:',err.name,err.message);}
+  }
+  const detail=lastError?.name==='NotReadableError'?'La cámara está ocupada por otra aplicación o pestaña. Cierra la cámara en otras apps y vuelve a intentarlo.':lastError?.name==='NotAllowedError'?'El navegador bloqueó el permiso de cámara o micrófono. Permítelos en la configuración del sitio.':(lastError?.message||'No se pudo abrir ninguna cámara.');
+  throw new Error(detail);
+}
 async function liveStartBroadcast(){
   if(!isAdmin()||!state.user){feedback('adminLiveRoomFeedback','Esta función solo está disponible para la cuenta administradora.',true);return;}
   try{
     await liveJoin(); const channelConnected=liveReady?await liveReady:false; if(!channelConnected)throw new Error('No se pudo conectar con la sala de Supabase Realtime. Comprueba que Realtime esté habilitado en Supabase.');
-    state.localStream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}},audio:true});
+    state.localStream=await liveAcquireCameraStream();
     const preview=$('adminCameraPreview');if(preview){preview.srcObject=state.localStream;preview.play().catch(()=>{});}
     const stage=$('communityLiveVideo');if(stage){stage.muted=true;stage.autoplay=true;stage.playsInline=true;stage.srcObject=state.localStream;stage.play().catch(()=>{});}const guestPreview=$('liveGuestVideo');if(guestPreview){guestPreview.srcObject=null;guestPreview.hidden=true;}if($('privateLivePlaceholder'))$('privateLivePlaceholder').hidden=true;
-    liveIsBroadcasting=true;livePaused=false;liveMicMuted=false;liveClearChat();liveSend('live-chat-reset',{at:Date.now()});liveSetAdminControls(true);if($('pauseAdminLiveRoom'))$('pauseAdminLiveRoom').textContent='Pausar Live';if($('muteAdminLiveRoom'))$('muteAdminLiveRoom').textContent='Silenciar micrófono';liveSetStatus(true);liveSend('live-status',{active:true,admin:state.user.id,name:liveName()});
+    liveIsBroadcasting=true;livePaused=false;liveMicMuted=false;liveClearChat();liveSend('live-chat-reset',{at:Date.now()});liveSetAdminControls(true);if($('pauseAdminLiveRoom'))$('pauseAdminLiveRoom').textContent='Pausar Live';if($('muteAdminLiveRoom'))$('muteAdminLiveRoom').textContent='Silenciar micrófono';liveSetStatus(true);liveSend('live-status',{active:true,admin:state.user.id,name:liveName()});liveRefreshParticipants();
     if($('startAdminLive'))$('startAdminLive').disabled=true;if($('stopAdminLive'))$('stopAdminLive').disabled=false;if($('startAdminLiveRoom'))$('startAdminLiveRoom').disabled=true;if($('stopAdminLiveRoom'))$('stopAdminLiveRoom').disabled=false;
     feedback('adminLiveFeedback','¡Estás en vivo! Los miembros pueden entrar a Live y ver tu cámara.');feedback('adminLiveRoomFeedback','¡Estás transmitiendo! Los miembros ya pueden verte.');
     // viewers that are already present will ask for the stream; status pulse prompts them too.
@@ -4080,7 +4104,7 @@ async function liveJoin(){
   liveChannel=supabase.channel('shaddai-private-live',{config:{broadcast:{self:false},presence:{key:state.user.id}}});
   liveChannel.on('broadcast',{event:'live-status'},async({payload})=>{
     liveSetStatus(!!payload.active);
-    if(payload.active&&state.role!=='admin')liveSend('live-request',{from:state.user.id,to:payload.admin||null});
+    if(payload.active&&state.role!=='admin')liveSend('live-request',{from:state.user.id,to:payload.admin||null});if(state.role==='admin')liveRefreshParticipants();
     if(!payload.active){liveClearChat();if(state.role!=='admin'&&liveGuestStream){liveGuestStream.getTracks().forEach(t=>t.stop());liveGuestStream=null;}for(const pc of livePeers.values())pc.close();livePeers.clear();const v=$('communityLiveVideo');if(v){v.srcObject=null;v.pause();}const gv=$('liveGuestVideo');if(gv){gv.srcObject=null;gv.hidden=true;}if($('privateLivePlaceholder'))$('privateLivePlaceholder').hidden=false;if(state.role==='admin'){liveIsBroadcasting=false;liveSetAdminControls(false);}}
   }).on('broadcast',{event:'live-chat-reset'},()=>liveClearChat())
   .on('broadcast',{event:'live-pause'},({payload})=>{const v=$('communityLiveVideo');if(v)v.style.opacity=payload.paused?'.25':'1';if($('communityLiveStatus'))$('communityLiveStatus').textContent=payload.paused?'El administrador ha pausado el Live.':'Transmisión activa. Ya puede participar en el chat.';})
@@ -4088,6 +4112,7 @@ async function liveJoin(){
     if(payload.to!==state.user.id)return;
     if(!payload.active){
       liveGuestStream?.getTracks().forEach(t=>t.stop());liveGuestStream=null;
+      const ownTile=$('liveGuestVideo');if(ownTile){ownTile.pause?.();ownTile.srcObject=null;ownTile.hidden=true;}
       const pc=livePeers.get(payload.admin);
       if(pc){pc.getSenders().filter(x=>x.track).forEach(x=>{try{pc.removeTrack(x);}catch(e){}});try{const offer=await pc.createOffer();await pc.setLocalDescription(offer);liveSend('live-guest-offer',{from:state.user.id,to:payload.admin,sdp:pc.localDescription});}catch(e){console.warn('No se pudo salir del escenario',e);}}
       liveSend('live-guest-response',{to:payload.admin,from:state.user.id,accepted:false});return;
@@ -4098,7 +4123,8 @@ async function liveJoin(){
       else decision=window.confirm('El administrador quiere subirte al Live. ¿Das permiso para activar tu cámara y micrófono?');
       if(!decision){liveSend('live-guest-response',{to:payload.admin,from:state.user.id,accepted:false});return;}
       if(!navigator.mediaDevices?.getUserMedia)throw new Error('Este navegador no permite activar cámara y micrófono.');
-      liveGuestStream=await navigator.mediaDevices.getUserMedia({video:true,audio:true});
+      liveGuestStream=await liveAcquireCameraStream();
+      liveShowGuestTile(liveGuestStream);
       let pc=livePeers.get(payload.admin);if(!pc)pc=await liveCreatePeer(payload.admin,false);
       liveGuestStream.getTracks().forEach(t=>pc.addTrack(t,liveGuestStream));
       const offer=await pc.createOffer();await pc.setLocalDescription(offer);
@@ -4107,7 +4133,7 @@ async function liveJoin(){
       if($('communityLiveStatus'))$('communityLiveStatus').textContent='Has aceptado participar en el Live.';
     }catch(err){liveGuestStream?.getTracks().forEach(t=>t.stop());liveGuestStream=null;liveSend('live-guest-error',{to:payload.admin,from:state.user.id,message:err.message});}
   })
-  .on('broadcast',{event:'live-guest-offer'},async({payload})=>{if(payload.to!==state.user.id||state.role!=='admin')return;const pc=livePeers.get(payload.from);if(!pc)return;try{await pc.setRemoteDescription(payload.sdp);const answer=await pc.createAnswer();await pc.setLocalDescription(answer);liveSend('live-guest-answer',{from:state.user.id,to:payload.from,sdp:pc.localDescription});if(liveGuestId===payload.from&&(!liveGuestStream||liveGuestStream.getTracks().every(t=>t.readyState==='ended'))){for(const [otherId,otherPc] of livePeers){if(otherId===payload.from)continue;for(const sender of otherPc.getSenders()){if(sender.track&&liveGuestStream?.getTracks().some(t=>t.id===sender.track.id))otherPc.removeTrack(sender);}if(otherPc.signalingState==='stable'){const offer=await otherPc.createOffer();await otherPc.setLocalDescription(offer);liveSend('live-offer',{from:state.user.id,to:otherId,sdp:otherPc.localDescription});}}liveGuestId=null;liveGuestStream=null;const gv=$('liveGuestVideo');if(gv){gv.srcObject=null;gv.hidden=true;}liveRefreshParticipants();}}catch(err){console.warn('No se pudo actualizar la conexión del invitado',err);}})
+  .on('broadcast',{event:'live-guest-offer'},async({payload})=>{if(payload.to!==state.user.id||state.role!=='admin')return;let pc=livePeers.get(payload.from);if(!pc)pc=await liveCreatePeer(payload.from,false);try{await pc.setRemoteDescription(payload.sdp);const answer=await pc.createAnswer();await pc.setLocalDescription(answer);liveSend('live-guest-answer',{from:state.user.id,to:payload.from,sdp:pc.localDescription});if(liveGuestId===payload.from&&(!liveGuestStream||liveGuestStream.getTracks().every(t=>t.readyState==='ended'))){for(const [otherId,otherPc] of livePeers){if(otherId===payload.from)continue;for(const sender of otherPc.getSenders()){if(sender.track&&liveGuestStream?.getTracks().some(t=>t.id===sender.track.id))otherPc.removeTrack(sender);}if(otherPc.signalingState==='stable'){const offer=await otherPc.createOffer();await otherPc.setLocalDescription(offer);liveSend('live-offer',{from:state.user.id,to:otherId,sdp:otherPc.localDescription});}}liveGuestId=null;liveGuestStream=null;const gv=$('liveGuestVideo');if(gv){gv.srcObject=null;gv.hidden=true;}liveRefreshParticipants();}}catch(err){console.warn('No se pudo actualizar la conexión del invitado',err);}})
   .on('broadcast',{event:'live-guest-answer'},async({payload})=>{if(payload.to!==state.user.id)return;const pc=livePeers.get(payload.from);if(pc&&pc.signalingState==='have-local-offer')await pc.setRemoteDescription(payload.sdp);})
   .on('broadcast',{event:'live-guest-state'},({payload})=>{
     if(payload.user===state.user?.id&&$('communityLiveStatus'))$('communityLiveStatus').textContent=payload.active?'Estás participando en el Live.':'Ya no estás en el escenario.';
@@ -4140,7 +4166,7 @@ async function liveJoin(){
   }).on('broadcast',{event:'live-chat'},({payload})=>liveAppendMessage(payload))
     .on('broadcast',{event:'live-reaction'},({payload})=>liveAppendMessage({...payload,kind:'reaction'}))
     .on('presence',{event:'sync'},()=>{const n=Object.keys(liveChannel.presenceState()).length;if($('privateLiveViewers'))$('privateLiveViewers').textContent=n+' conectados';liveRefreshParticipants();});
-  liveReady=new Promise(resolve=>{liveChannel.subscribe(async status=>{if(status==='SUBSCRIBED'){await liveChannel.track({name:liveName(),role:state.role,joined_at:new Date().toISOString()});liveRefreshParticipants();setTimeout(liveRefreshParticipants,350);setTimeout(liveRefreshParticipants,1100);if(state.role!=='admin')liveSend('live-request',{from:state.user.id});else liveSend('live-status',{active:liveIsBroadcasting,admin:state.user.id});resolve(true);}else if(['CHANNEL_ERROR','TIMED_OUT'].includes(status)){if($('communityLiveStatus'))$('communityLiveStatus').textContent='No se pudo conectar a la sala. Revise la conexión de Supabase Realtime.';resolve(false);}});});
+  liveReady=new Promise(resolve=>{liveChannel.subscribe(async status=>{if(status==='SUBSCRIBED'){await liveChannel.track({name:liveName(),role:state.role,joined_at:new Date().toISOString()});liveRefreshParticipants();if(state.role==='admin'&&$('liveParticipantsPanel'))$('liveParticipantsPanel').hidden=false;setTimeout(liveRefreshParticipants,350);setTimeout(liveRefreshParticipants,1100);if(state.role!=='admin')liveSend('live-request',{from:state.user.id});else liveSend('live-status',{active:liveIsBroadcasting,admin:state.user.id});resolve(true);}else if(['CHANNEL_ERROR','TIMED_OUT'].includes(status)){if($('communityLiveStatus'))$('communityLiveStatus').textContent='No se pudo conectar a la sala. Revise la conexión de Supabase Realtime.';resolve(false);}});});
 }
 async function liveTogglePause(){if(!isAdmin()||!liveIsBroadcasting||!state.localStream)return;livePaused=!livePaused;state.localStream.getTracks().forEach(t=>t.enabled=!livePaused&&(t.kind!=='audio'||!liveMicMuted));liveScreenStream?.getTracks().forEach(t=>t.enabled=!livePaused);liveSend('live-pause',{paused:livePaused});if($('pauseAdminLiveRoom'))$('pauseAdminLiveRoom').textContent=livePaused?'Reanudar Live':'Pausar Live';feedback('adminLiveRoomFeedback',livePaused?'Live pausado.':'Live reanudado.');}
 function liveToggleMute(){if(!isAdmin()||!state.localStream)return;liveMicMuted=!liveMicMuted;state.localStream.getAudioTracks().forEach(t=>t.enabled=!liveMicMuted&&!livePaused);if($('muteAdminLiveRoom'))$('muteAdminLiveRoom').textContent=liveMicMuted?'Activar micrófono':'Silenciar micrófono';feedback('adminLiveRoomFeedback',liveMicMuted?'Micrófono silenciado.':'Micrófono activado.');}
@@ -4194,7 +4220,7 @@ async function liveToggleScreenShare(){
     feedback('adminLiveRoomFeedback','No se pudo compartir la pantalla: '+(err.message||'permiso denegado'),true);liveUpdateScreenShareAvailability();
   }
 }
-function livePromoteUser(id){if(!isAdmin()||!liveIsBroadcasting||!id)return;liveGuestId=id;liveSend('live-guest-invite',{to:id,admin:state.user.id,active:true});liveRefreshParticipants();setTimeout(liveRefreshParticipants,250);setTimeout(liveRefreshParticipants,800);}
+function livePromoteUser(id){if(!isAdmin()||!liveChannel||!id)return;liveGuestId=id;liveSend('live-guest-invite',{to:id,admin:state.user.id,active:true,prelive:!liveIsBroadcasting});liveRefreshParticipants();setTimeout(liveRefreshParticipants,250);setTimeout(liveRefreshParticipants,800);}
 function liveDemoteUser(id){if(!isAdmin()||!id)return;liveSend('live-guest-invite',{to:id,admin:state.user.id,active:false});liveSend('live-guest-state',{active:false,user:id});liveRefreshParticipants();feedback('adminLiveRoomFeedback','El usuario ha sido retirado del escenario.');}
 if($('pauseAdminLiveRoom'))$('pauseAdminLiveRoom').addEventListener('click',liveTogglePause);
 if($('muteAdminLiveRoom'))$('muteAdminLiveRoom').addEventListener('click',liveToggleMute);
