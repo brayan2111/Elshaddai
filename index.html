@@ -3269,16 +3269,21 @@ window.SHADDAI_DICCIONARIO = {"alpha":[{"letter":"A","page":53},{"letter":"B","p
       }
     });
     const iframe=document.createElement('iframe');
-    const startAt=Date.now()+1800;iframe.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id)+'?autoplay=1&rel=0&playsinline=1&enablejsapi=1&origin='+encodeURIComponent(location.origin);iframe.dataset.liveStartAt=String(startAt);
+    const startAt=Date.now();
+    iframe.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id)+'?autoplay=1&mute=0&rel=0&playsinline=1&enablejsapi=1&origin='+encodeURIComponent(location.origin);
+    iframe.dataset.liveStartAt=String(startAt);
     iframe.title='Reproductor de YouTube';
-    iframe.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+    iframe.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
     iframe.referrerPolicy='strict-origin-when-cross-origin';
     iframe.allowFullscreen=true;
-    if(liveMusicStartTimer)clearTimeout(liveMusicStartTimer);liveMusicStartTimer=null;
-    // Añadir el iframe dentro del mismo gesto del usuario para conservar la autorización de reproducción.
-    if(liveMusicCurrent.videoId===id&&liveMusicCurrent.paused)iframe.src=iframe.src.replace('autoplay=1','autoplay=0');
+    // Este script es independiente del módulo de Supabase: no debe leer variables
+    // privadas del módulo (eso provocaba ReferenceError y detenía la reproducción).
+    // Insertar el iframe sincrónicamente dentro del clic conserva la activación del usuario.
     box.replaceChildren(iframe);
-    const title=box.closest('.music-card')?.querySelector('h2')?.textContent||'Alabanza';window.SHADDAI_LIVE?.music?.(id,title,Date.now());
+    const title=box.closest('.music-card')?.querySelector('h2')?.textContent||'Alabanza';
+    if(window.SHADDAI_LIVE&&typeof window.SHADDAI_LIVE.music==='function'){
+      window.SHADDAI_LIVE.music(id,title,startAt);
+    }
   });
 })();
 </script>
@@ -4068,9 +4073,9 @@ async function liveAcquireCameraStream(){
   // Limpiar una captura anterior que haya quedado abierta por una salida inesperada.
   if(state.localStream){state.localStream.getTracks().forEach(t=>{try{t.stop();}catch(e){}});state.localStream=null;}
   const attempts=[
-    {video:{facingMode:{ideal:'user'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24}},audio:true},
-    {video:true,audio:true},
-    {video:true,audio:false}
+    {video:{facingMode:{ideal:'user'},width:{ideal:640},height:{ideal:480},aspectRatio:{ideal:4/3},frameRate:{ideal:24},resizeMode:{ideal:'none'},zoom:{ideal:1}},audio:true},
+    {video:{width:{ideal:640},height:{ideal:480},aspectRatio:{ideal:4/3},resizeMode:{ideal:'none'},zoom:{ideal:1}},audio:true},
+    {video:{width:{ideal:640},height:{ideal:480},aspectRatio:{ideal:4/3},resizeMode:{ideal:'none'}},audio:false}
   ];
   let lastError=null;
   for(const constraints of attempts){
@@ -4083,7 +4088,11 @@ async function liveAcquireCameraStream(){
           const capabilities=cameraTrack.getCapabilities?.();
           if(capabilities?.zoom){
             const minZoom=Number(capabilities.zoom.min);
-            if(Number.isFinite(minZoom))await cameraTrack.applyConstraints({advanced:[{zoom:minZoom}]});
+            const maxZoom=Number(capabilities.zoom.max);
+            // Solicitar 1x (zoom óptico/digital neutro) si el dispositivo lo admite.
+            if(Number.isFinite(minZoom)&&Number.isFinite(maxZoom)&&minZoom<=1&&maxZoom>=1){
+              await cameraTrack.applyConstraints({advanced:[{zoom:1}]});
+            }
           }
         }catch(zoomError){console.info('La cámara no permite ajustar el zoom desde el navegador:',zoomError);}
         // Si el navegador no pudo abrir el micrófono junto con la cámara, intentarlo por separado.
