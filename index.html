@@ -1998,7 +1998,7 @@ button,a,.btn{touch-action:manipulation}
     <div class="private-live-layout">
       <div class="private-live-stage panel">
         <div class="private-live-video-wrap"><video id="communityLiveVideo" autoplay playsinline webkit-playsinline controls></video><video id="liveGuestVideo" autoplay playsinline webkit-playsinline muted hidden></video><div id="privateLivePlaceholder" class="private-live-placeholder"><span>📹</span><b>La transmisión aparecerá aquí</b><small>Cuando el administrador inicie el live, podrá verlo en esta pantalla.</small></div></div>
-        <div class="private-live-stage-foot"><span>🔴 Transmisión en vivo</span><span id="privateLiveViewers">0 conectados</span></div>
+        <div id="liveRemoteMusic" class="live-remote-music" hidden aria-live="polite"></div><div class="private-live-stage-foot"><span>🔴 Transmisión en vivo</span><span id="privateLiveViewers">0 conectados</span></div>
       </div>
       <aside class="private-live-chat panel"><div class="private-live-chat-head"><div><b>Chat en vivo</b><small>Converse con la comunidad</small></div><span>💬</span></div>
         <div id="privateLiveMessages" class="private-live-messages" aria-live="polite"><p class="empty-state">Los mensajes aparecerán aquí.</p></div>
@@ -3275,6 +3275,7 @@ window.SHADDAI_DICCIONARIO = {"alpha":[{"letter":"A","page":53},{"letter":"B","p
     iframe.referrerPolicy='strict-origin-when-cross-origin';
     iframe.allowFullscreen=true;
     box.replaceChildren(iframe);
+    const title=box.closest('.music-card')?.querySelector('h2')?.textContent||'Alabanza';window.SHADDAI_LIVE?.music?.(id,title);
   });
 })();
 </script>
@@ -3413,6 +3414,7 @@ const state = { user:null, profile:null, role:'guest', channel:null, presenceCha
 const livePeers = new Map(), livePendingIce = new Map();
 let liveChannel = null, liveJoined = false, liveIsBroadcasting = false, liveReady = null, livePaused=false, liveMicMuted=false, liveScreenStream=null, liveGuestStream=null, liveGuestId=null;
 let liveGuestRemoteStreamId=null, liveMainRemoteStream=null; const liveRemoteStreamCache=new Map();
+const liveBannedUsers=new Set(); let liveRemoteMusicId=null;
 const liveSend = (event,payload) => liveChannel?.send({type:'broadcast',event,payload});
 const ADMIN_ROLES = ['admin','administrator','administrador','superadmin','owner'];
 const ADMIN_EMAILS = ['shadday148@gmail.com'];
@@ -3901,16 +3903,43 @@ supabase?.auth.onAuthStateChange(async(event,session)=>{
 
 function liveClearChat(){const box=$('privateLiveMessages');if(box)box.innerHTML='<p class="empty-state">Los mensajes aparecerán aquí.</p>'; }
 function liveSetAdminControls(active){['pauseAdminLiveRoom','muteAdminLiveRoom'].forEach(id=>{if($(id))$(id).disabled=!active;});if($('shareScreenLiveRoom'))$('shareScreenLiveRoom').disabled=!active;if($('startAdminLiveRoom'))$('startAdminLiveRoom').disabled=!!active;if($('stopAdminLiveRoom'))$('stopAdminLiveRoom').disabled=!active;if($('adminLiveIdleActions'))$('adminLiveIdleActions').hidden=!!active;if($('adminLiveActiveActions'))$('adminLiveActiveActions').hidden=!active;if($('liveParticipantsPanel'))$('liveParticipantsPanel').hidden=!isAdmin();}
-function liveRefreshParticipants(){const box=$('liveAdminParticipants');if(!box||!isAdmin()||!liveChannel)return;const panel=$('liveParticipantsPanel');if(panel)panel.hidden=false;const all=liveChannel.presenceState();const rows=[];for(const [key,entries] of Object.entries(all)){if(key===state.user?.id)continue;const entry=entries?.[0]||{};const name=entry.name||'Miembro';const isGuest=key===liveGuestId;rows.push(`<div class="live-admin-participant"><span>${esc(name)}${isGuest?' · En Live':''}</span>${isGuest?`<button class="btn ghost sm" data-live-demote="${esc(key)}">Retirar</button>`:(!liveGuestId?`<button class="btn gold sm" data-live-promote="${esc(key)}">Invitar al Live</button>`:'<small>En espera</small>')}</div>`);}box.innerHTML=rows.join('')||'<span class="muted">No hay espectadores conectados todavía.</span>'; }
+function liveRefreshParticipants(){const box=$('liveAdminParticipants');if(!box||!isAdmin()||!liveChannel)return;const panel=$('liveParticipantsPanel');if(panel)panel.hidden=false;const all=liveChannel.presenceState();const rows=[];for(const [key,entries] of Object.entries(all)){if(key===state.user?.id)continue;const entry=entries?.[0]||{};const name=entry.name||'Miembro';const isGuest=key===liveGuestId;rows.push(`<div class="live-admin-participant"><span>${esc(name)}${isGuest?' · En Live':''}</span>${isGuest?`<button class="btn ghost sm" data-live-demote="${esc(key)}">Retirar</button>`:(liveIsBroadcasting&&!liveGuestId?`<button class="btn gold sm" data-live-promote="${esc(key)}">Invitar al Live</button>`:'<small>En espera</small>')}</div>`);}box.innerHTML=rows.join('')||'<span class="muted">No hay espectadores conectados todavía.</span>'; }
 const liveName = () => {const n=String(state.profile?.full_name||'').trim();if(state.role==='admin')return (!n||/^(miembro|member|administrador|administración)$/i.test(n))?'Administrador':n.slice(0,45);return n||state.profile?.username||'Miembro';};
 function liveAppendMessage(payload){
   const box=$('privateLiveMessages'); if(!box)return;
+  if(payload.userId&&liveBannedUsers.has(payload.userId))return;
   const empty=box.querySelector('.empty-state'); if(empty)empty.remove();
   const node=document.createElement('div'); node.className='private-live-message'+(payload.kind==='reaction'?' reaction':'');
+  if(payload.messageId)node.dataset.messageId=payload.messageId;
+  if(payload.userId)node.dataset.userId=payload.userId;
   if(payload.kind==='reaction'){node.textContent=payload.text||'❤️';}
-  else{const name=document.createElement('b');name.textContent=String(payload.name||'Miembro').slice(0,45);const body=document.createElement('span');body.textContent=String(payload.text||'').slice(0,300);node.append(name,body);}
+  else{
+    const name=document.createElement('b');name.textContent=String(payload.name||'Miembro').slice(0,45);
+    const body=document.createElement('span');body.textContent=String(payload.text||'').slice(0,300);node.append(name,body);
+    if(isAdmin()&&payload.userId&&payload.userId!==state.user?.id){
+      const tools=document.createElement('div');tools.className='live-message-tools';
+      const del=document.createElement('button');del.type='button';del.className='btn ghost sm';del.textContent='Borrar';del.dataset.liveDelete=payload.messageId||'';
+      const ban=document.createElement('button');ban.type='button';ban.className='btn ghost sm';ban.textContent='Banear del Live';ban.dataset.liveBan=payload.userId;
+      tools.append(del,ban);node.append(tools);
+    }
+  }
   box.append(node);while(box.children.length>180)box.firstChild.remove();box.scrollTop=box.scrollHeight;
 }
+function liveNormalizeChatText(value){return String(value||'').toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();}
+const LIVE_BLOCKED_TERMS=['sexo','porno','pornografia','pornografico','mierda','maldito','maldita','mldt','puta','puto','p*ta','coño','cog(e|er)','verga','pene','vagina','masturb','xxx','c u l o','culo','chingar','joder','perra','cabron','cabrón'];
+function liveChatTextIsBlocked(value){const clean=liveNormalizeChatText(value);return LIVE_BLOCKED_TERMS.some(term=>{const normalized=liveNormalizeChatText(term);return new RegExp('(^| )'+normalized.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( |$)','i').test(clean);});}
+function liveRemoveMessage(messageId){if(!messageId)return;document.querySelectorAll('#privateLiveMessages [data-message-id]').forEach(node=>{if(node.dataset.messageId===messageId)node.remove();});}
+function liveShowRemoteMusic(videoId,title){
+  if(!videoId)return;liveRemoteMusicId=videoId;
+  const wrap=$('liveRemoteMusic');if(!wrap)return;
+  wrap.hidden=false;wrap.innerHTML='';
+  const label=document.createElement('b');label.textContent='♫ Música del Live'+(title?' · '+title:'');
+  const frame=document.createElement('iframe');frame.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(videoId)+'?autoplay=1&playsinline=1&controls=1&rel=0';frame.title='Música compartida en el Live';frame.allow='autoplay; encrypted-media; picture-in-picture';frame.allowFullscreen=true;
+  const note=document.createElement('small');note.textContent='Si no comienza automáticamente, pulse reproducir en el reproductor.';
+  wrap.append(label,frame,note);
+}
+function liveStopRemoteMusic(){liveRemoteMusicId=null;const wrap=$('liveRemoteMusic');if(wrap){wrap.innerHTML='';wrap.hidden=true;}}
+
 function liveSetStatus(on){
   const badge=$('privateLiveBadge'),placeholder=$('privateLivePlaceholder');
   if(badge){badge.textContent=on?'● EN VIVO':'● Fuera del aire';badge.classList.toggle('on',!!on);}
@@ -4055,7 +4084,7 @@ async function liveStopBroadcast(){
       liveChannel.send({type:'broadcast',event:'live-chat-reset',payload:{at:Date.now()}})
     ]);
   }
-  liveClearChat();liveGuestId=null;liveGuestRemoteStreamId=null;liveMainRemoteStream=null;liveRemoteStreamCache.clear();
+  liveClearChat();liveBannedUsers.clear();liveStopRemoteMusic();liveGuestId=null;liveGuestRemoteStreamId=null;liveMainRemoteStream=null;liveRemoteStreamCache.clear();
   if(liveGuestStream){liveGuestStream.getTracks().forEach(t=>t.stop());liveGuestStream=null;}
   const guestStage=$('liveGuestVideo');if(guestStage){guestStage.srcObject=null;guestStage.hidden=true;}
   if(liveScreenStream){liveScreenStream.getTracks().forEach(t=>t.stop());liveScreenStream=null;}
@@ -4105,11 +4134,12 @@ async function liveJoin(){
   liveChannel.on('broadcast',{event:'live-status'},async({payload})=>{
     liveSetStatus(!!payload.active);
     if(payload.active&&state.role!=='admin')liveSend('live-request',{from:state.user.id,to:payload.admin||null});if(state.role==='admin')liveRefreshParticipants();
-    if(!payload.active){liveClearChat();if(state.role!=='admin'&&liveGuestStream){liveGuestStream.getTracks().forEach(t=>t.stop());liveGuestStream=null;}for(const pc of livePeers.values())pc.close();livePeers.clear();const v=$('communityLiveVideo');if(v){v.srcObject=null;v.pause();}const gv=$('liveGuestVideo');if(gv){gv.srcObject=null;gv.hidden=true;}if($('privateLivePlaceholder'))$('privateLivePlaceholder').hidden=false;if(state.role==='admin'){liveIsBroadcasting=false;liveSetAdminControls(false);}}
+    if(!payload.active){liveClearChat();liveBannedUsers.clear();liveStopRemoteMusic();const chatInput=$('privateLiveChatInput');if(chatInput){chatInput.disabled=false;chatInput.placeholder='Escriba un mensaje…';}const chatSend=$('privateLiveChatForm')?.querySelector('button[type=submit]');if(chatSend)chatSend.disabled=false;if(state.role!=='admin'&&liveGuestStream){liveGuestStream.getTracks().forEach(t=>t.stop());liveGuestStream=null;}for(const pc of livePeers.values())pc.close();livePeers.clear();const v=$('communityLiveVideo');if(v){v.srcObject=null;v.pause();}const gv=$('liveGuestVideo');if(gv){gv.srcObject=null;gv.hidden=true;}if($('privateLivePlaceholder'))$('privateLivePlaceholder').hidden=false;if(state.role==='admin'){liveIsBroadcasting=false;liveSetAdminControls(false);}}
   }).on('broadcast',{event:'live-chat-reset'},()=>liveClearChat())
   .on('broadcast',{event:'live-pause'},({payload})=>{const v=$('communityLiveVideo');if(v)v.style.opacity=payload.paused?'.25':'1';if($('communityLiveStatus'))$('communityLiveStatus').textContent=payload.paused?'El administrador ha pausado el Live.':'Transmisión activa. Ya puede participar en el chat.';})
   .on('broadcast',{event:'live-guest-invite'},async({payload})=>{
     if(payload.to!==state.user.id)return;
+    if(payload.active&&!liveIsBroadcasting){liveSend('live-guest-response',{to:payload.admin,from:state.user.id,accepted:false,reason:'live-not-started'});if($('communityLiveStatus'))$('communityLiveStatus').textContent='El administrador todavía no ha iniciado la transmisión.';return;}
     if(!payload.active){
       liveGuestStream?.getTracks().forEach(t=>t.stop());liveGuestStream=null;
       const ownTile=$('liveGuestVideo');if(ownTile){ownTile.pause?.();ownTile.srcObject=null;ownTile.hidden=true;}
@@ -4164,6 +4194,11 @@ async function liveJoin(){
   }).on('broadcast',{event:'live-ice'},async({payload})=>{
     if(payload.to!==state.user.id||!payload.candidate)return;const pc=livePeers.get(payload.from);if(pc&&pc.remoteDescription){try{await pc.addIceCandidate(payload.candidate);}catch(e){console.warn('ICE candidate',e);}}else{const q=livePendingIce.get(payload.from)||[];q.push(payload.candidate);livePendingIce.set(payload.from,q);}
   }).on('broadcast',{event:'live-chat'},({payload})=>liveAppendMessage(payload))
+    .on('broadcast',{event:'live-chat-delete'},({payload})=>liveRemoveMessage(payload.messageId))
+    .on('broadcast',{event:'live-chat-ban'},({payload})=>{if(!payload.userId)return;liveBannedUsers.add(payload.userId);document.querySelectorAll('#privateLiveMessages [data-user-id]').forEach(node=>{if(node.dataset.userId===payload.userId)node.remove();});if(payload.userId===state.user?.id){const input=$('privateLiveChatInput'),form=$('privateLiveChatForm');if(input){input.disabled=true;input.placeholder='Has sido retirado del chat de esta transmisión.';}if(form){const btn=form.querySelector('button[type=submit]');if(btn)btn.disabled=true;}if($('communityLiveStatus'))$('communityLiveStatus').textContent='La administración te ha retirado del chat de esta transmisión.';}})
+    .on('broadcast',{event:'live-user-kick'},async({payload})=>{if(payload.userId!==state.user?.id)return;for(const pc of livePeers.values())try{pc.close();}catch(e){}livePeers.clear();liveGuestStream?.getTracks().forEach(t=>t.stop());liveGuestStream=null;const v=$('communityLiveVideo');if(v){v.pause?.();v.srcObject=null;}const gv=$('liveGuestVideo');if(gv){gv.pause?.();gv.srcObject=null;gv.hidden=true;}if($('privateLivePlaceholder'))$('privateLivePlaceholder').hidden=false;if($('communityLiveStatus'))$('communityLiveStatus').textContent='La administración te ha retirado de esta transmisión.';if(liveChannel){try{await supabase.removeChannel(liveChannel);}catch(e){}liveChannel=null;liveJoined=false;liveReady=null;}})
+    .on('broadcast',{event:'live-music'},({payload})=>{if(state.role!=='admin')liveShowRemoteMusic(payload.videoId,payload.title);})
+    .on('broadcast',{event:'live-music-stop'},()=>liveStopRemoteMusic())
     .on('broadcast',{event:'live-reaction'},({payload})=>liveAppendMessage({...payload,kind:'reaction'}))
     .on('presence',{event:'sync'},()=>{const n=Object.keys(liveChannel.presenceState()).length;if($('privateLiveViewers'))$('privateLiveViewers').textContent=n+' conectados';liveRefreshParticipants();});
   liveReady=new Promise(resolve=>{liveChannel.subscribe(async status=>{if(status==='SUBSCRIBED'){await liveChannel.track({name:liveName(),role:state.role,joined_at:new Date().toISOString()});liveRefreshParticipants();if(state.role==='admin'&&$('liveParticipantsPanel'))$('liveParticipantsPanel').hidden=false;setTimeout(liveRefreshParticipants,350);setTimeout(liveRefreshParticipants,1100);if(state.role!=='admin')liveSend('live-request',{from:state.user.id});else liveSend('live-status',{active:liveIsBroadcasting,admin:state.user.id});resolve(true);}else if(['CHANNEL_ERROR','TIMED_OUT'].includes(status)){if($('communityLiveStatus'))$('communityLiveStatus').textContent='No se pudo conectar a la sala. Revise la conexión de Supabase Realtime.';resolve(false);}});});
@@ -4220,19 +4255,19 @@ async function liveToggleScreenShare(){
     feedback('adminLiveRoomFeedback','No se pudo compartir la pantalla: '+(err.message||'permiso denegado'),true);liveUpdateScreenShareAvailability();
   }
 }
-function livePromoteUser(id){if(!isAdmin()||!liveChannel||!id)return;liveGuestId=id;liveSend('live-guest-invite',{to:id,admin:state.user.id,active:true,prelive:!liveIsBroadcasting});liveRefreshParticipants();setTimeout(liveRefreshParticipants,250);setTimeout(liveRefreshParticipants,800);}
+function livePromoteUser(id){if(!isAdmin()||!liveChannel||!id)return;if(!liveIsBroadcasting){feedback('adminLiveRoomFeedback','Primero debes iniciar la transmisión para invitar a alguien al escenario.',true);liveRefreshParticipants();return;}liveGuestId=id;liveSend('live-guest-invite',{to:id,admin:state.user.id,active:true});liveRefreshParticipants();setTimeout(liveRefreshParticipants,250);setTimeout(liveRefreshParticipants,800);}
 function liveDemoteUser(id){if(!isAdmin()||!id)return;liveSend('live-guest-invite',{to:id,admin:state.user.id,active:false});liveSend('live-guest-state',{active:false,user:id});liveRefreshParticipants();feedback('adminLiveRoomFeedback','El usuario ha sido retirado del escenario.');}
 if($('pauseAdminLiveRoom'))$('pauseAdminLiveRoom').addEventListener('click',liveTogglePause);
 if($('muteAdminLiveRoom'))$('muteAdminLiveRoom').addEventListener('click',liveToggleMute);
 if($('shareScreenLiveRoom'))$('shareScreenLiveRoom').addEventListener('click',liveToggleScreenShare);liveUpdateScreenShareAvailability();
-document.addEventListener('click',e=>{const up=e.target.closest('[data-live-promote]');if(up)livePromoteUser(up.dataset.livePromote);const down=e.target.closest('[data-live-demote]');if(down)liveDemoteUser(down.dataset.liveDemote);});
+document.addEventListener('click',e=>{const up=e.target.closest('[data-live-promote]');if(up)livePromoteUser(up.dataset.livePromote);const down=e.target.closest('[data-live-demote]');if(down)liveDemoteUser(down.dataset.liveDemote);const del=e.target.closest('[data-live-delete]');if(del&&isAdmin()){const id=del.dataset.liveDelete;if(id){liveSend('live-chat-delete',{messageId:id});liveRemoveMessage(id);}}const ban=e.target.closest('[data-live-ban]');if(ban&&isAdmin()){const userId=ban.dataset.liveBan;if(userId&&confirm('¿Banear a esta persona del chat de esta transmisión?')){liveSend('live-chat-ban',{userId,by:state.user.id});liveSend('live-user-kick',{userId,by:state.user.id});liveBannedUsers.add(userId);document.querySelectorAll('#privateLiveMessages [data-user-id]').forEach(node=>{if(node.dataset.userId===userId)node.remove();});feedback('adminLiveRoomFeedback','La persona fue baneada del chat de este Live.');}}});
 if($('startAdminLive'))$('startAdminLive').addEventListener('click',liveStartBroadcast);
 if($('stopAdminLive'))$('stopAdminLive').addEventListener('click',liveStopBroadcast);
 if($('startAdminLiveRoom'))$('startAdminLiveRoom').addEventListener('click',liveStartBroadcast);
 if($('stopAdminLiveRoom'))$('stopAdminLiveRoom').addEventListener('click',liveStopBroadcast);
-if($('privateLiveChatForm'))$('privateLiveChatForm').addEventListener('submit',e=>{e.preventDefault();const input=$('privateLiveChatInput'),text=input.value.trim();if(!text||!liveChannel)return;liveSend('live-chat',{name:liveName(),text:text.slice(0,300),at:Date.now()});liveAppendMessage({name:liveName(),text});input.value='';});
+if($('privateLiveChatForm'))$('privateLiveChatForm').addEventListener('submit',e=>{e.preventDefault();const input=$('privateLiveChatInput'),text=input.value.trim();if(!text||!liveChannel)return;if(liveBannedUsers.has(state.user?.id)){feedback('communityLiveStatus','No puedes escribir en este Live porque la administración te ha baneado.',true);return;}if(liveChatTextIsBlocked(text)){feedback('communityLiveStatus','Tu mensaje contiene palabras no permitidas. Por favor, utiliza un lenguaje respetuoso.',true);input.value='';return;}const payload={messageId:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2)),userId:state.user?.id,name:liveName(),text:text.slice(0,300),at:Date.now()};liveSend('live-chat',payload);liveAppendMessage(payload);input.value='';});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-live-reaction]');if(!b||!liveChannel)return;const payload={text:b.dataset.liveReaction,kind:'reaction',name:liveName(),at:Date.now()};liveSend('live-reaction',payload);liveAppendMessage(payload);});
-window.SHADDAI_LIVE={join:liveJoin,start:liveStartBroadcast,stop:liveStopBroadcast};
+window.SHADDAI_LIVE={join:liveJoin,start:liveStartBroadcast,stop:liveStopBroadcast,music:(videoId,title)=>{if(isAdmin()&&liveIsBroadcasting&&liveChannel)liveSend('live-music',{videoId,title,startedAt:Date.now()});}};
 
 window.SHADDAI_APP={refreshSession,loadFeed,loadMembers,loadConversations,openDM};
 for(const id of ['comunidad','mensajes','admin']){const el=$(id);if(el)new MutationObserver(()=>{if(el.classList.contains('active')&&state.user){if(id==='comunidad'){loadFeed();loadMembers();}if(id==='mensajes')loadConversations();if(id==='admin')loadAdmin();}}).observe(el,{attributes:true,attributeFilter:['class']});}
@@ -4349,3 +4384,7 @@ for(const id of ['comunidad','mensajes','admin']){const el=$(id);if(el)new Mutat
 
 </body>
 </html>
+
+<style id="shaddai-live-moderation-music-fixes">
+.live-message-tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.live-message-tools .btn{font-size:.7rem;padding:5px 9px}.live-remote-music{margin-top:12px;padding:12px;border:1px solid rgba(198,167,107,.35);border-radius:12px;background:#101f30;display:grid;gap:8px}.live-remote-music[hidden]{display:none!important}.live-remote-music b{color:var(--gold-soft)}.live-remote-music iframe{width:min(100%,420px);aspect-ratio:16/9;border:0;border-radius:9px;background:#000}.live-remote-music small{color:var(--muted)}
+</style>
