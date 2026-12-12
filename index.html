@@ -3420,7 +3420,7 @@ const state = { user:null, profile:null, role:'guest', channel:null, presenceCha
 // Las variables de Live se inicializan antes de registrar acciones de sesión.
 // Así cerrar sesión no puede acceder a ellas durante la inicialización asíncrona.
 const livePeers = new Map(), livePendingIce = new Map();
-let liveChannel = null, liveJoined = false, liveIsBroadcasting = false, liveReady = null, livePaused=false, liveMicMuted=false, liveScreenStream=null, liveGuestStream=null, liveGuestId=null;
+let liveChannel = null, liveJoined = false, liveIsBroadcasting = false, liveReady = null, livePaused=false, liveMicMuted=false, liveScreenStream=null, liveScreenAudioContext=null, liveScreenAudioDestination=null, liveScreenAudioTrack=null, liveScreenAudioSources=[], liveGuestStream=null, liveGuestId=null;
 let liveGuestRemoteStreamId=null, liveMainRemoteStream=null; const liveRemoteStreamCache=new Map();
 let liveMusicCurrent={videoId:null,title:'',paused:false,startAt:0}, liveInvitePending=new Set(), liveMusicStartTimer=null, liveRemoteMusicStartTimer=null;
 const liveBannedUsers=new Set(); let liveRemoteMusicId=null;
@@ -4032,6 +4032,42 @@ function liveFindGuestStream(){
   }
   return null;
 }
+async function livePrepareScreenAudioMix(){
+  const displayAudio=liveScreenStream?.getAudioTracks().filter(t=>t.readyState==='live')||[];
+  if(!displayAudio.length)return false;
+  const micTracks=state.localStream?.getAudioTracks().filter(t=>t.readyState==='live')||[];
+  try{
+    const AudioCtx=window.AudioContext||window.webkitAudioContext;
+    if(!AudioCtx)throw new Error('Este navegador no permite mezclar el audio compartido.');
+    if(liveScreenAudioContext){try{liveScreenAudioSources.forEach(n=>n.disconnect());}catch(e){}try{liveScreenAudioContext.close();}catch(e){}}
+    liveScreenAudioContext=new AudioCtx();
+    if(liveScreenAudioContext.state==='suspended')await liveScreenAudioContext.resume();
+    liveScreenAudioDestination=liveScreenAudioContext.createMediaStreamDestination();
+    liveScreenAudioSources=[];
+    // Mezcla el micrófono del administrador con el audio de la pestaña/pantalla compartida.
+    for(const track of [...micTracks,...displayAudio]){
+      const source=liveScreenAudioContext.createMediaStreamSource(new MediaStream([track]));
+      const gain=liveScreenAudioContext.createGain();gain.gain.value=1;source.connect(gain).connect(liveScreenAudioDestination);liveScreenAudioSources.push(source,gain);
+    }
+    liveScreenAudioTrack=liveScreenAudioDestination.stream.getAudioTracks()[0]||null;
+    if(!liveScreenAudioTrack)throw new Error('No se pudo crear la mezcla de audio.');
+    for(const pc of livePeers.values()){
+      const sender=pc.getSenders().find(x=>x.track?.kind==='audio');
+      if(sender)await sender.replaceTrack(liveScreenAudioTrack);
+    }
+    return true;
+  }catch(err){console.warn('Mezcla de audio de pantalla no disponible:',err);await liveRestoreScreenAudioMix();throw err;}
+}
+async function liveRestoreScreenAudioMix(){
+  const mic=state.localStream?.getAudioTracks().find(t=>t.readyState==='live')||null;
+  for(const pc of livePeers.values()){
+    const sender=pc.getSenders().find(x=>x.track?.kind==='audio');
+    if(sender)try{await sender.replaceTrack(mic);}catch(e){console.warn('No se pudo restaurar el micrófono:',e);}
+  }
+  try{liveScreenAudioSources.forEach(n=>n.disconnect());}catch(e){}
+  liveScreenAudioSources=[];liveScreenAudioTrack=null;liveScreenAudioDestination=null;
+  if(liveScreenAudioContext){try{await liveScreenAudioContext.close();}catch(e){}liveScreenAudioContext=null;}
+}
 async function liveCreatePeer(peerId,initiator){
   if(livePeers.has(peerId))return livePeers.get(peerId);
   const PeerCtor=window.RTCPeerConnection||window.webkitRTCPeerConnection;
@@ -4072,6 +4108,7 @@ async function liveCreatePeer(peerId,initiator){
     const sharedTrack=liveScreenStream?.getVideoTracks().find(t=>t.readyState==='live');
     state.localStream.getTracks().forEach(track=>{
       if(track.kind==='video'&&sharedTrack)pc.addTrack(sharedTrack,liveScreenStream);
+      else if(track.kind==='audio'&&liveScreenAudioTrack)pc.addTrack(liveScreenAudioTrack,new MediaStream([liveScreenAudioTrack]));
       else pc.addTrack(track,state.localStream);
     });
   }
@@ -4142,6 +4179,7 @@ async function liveStopBroadcast(){
   if(liveGuestStream){liveGuestStream.getTracks().forEach(t=>t.stop());liveGuestStream=null;}
   const guestStage=$('liveGuestVideo');if(guestStage){guestStage.srcObject=null;guestStage.hidden=true;}
   if(liveScreenStream){liveScreenStream.getTracks().forEach(t=>t.stop());liveScreenStream=null;}
+  await liveRestoreScreenAudioMix();
   for(const pc of livePeers.values()){try{pc.close();}catch(e){}}livePeers.clear();livePendingIce.clear();
   state.localStream?.getTracks().forEach(t=>t.stop());state.localStream=null;
   const preview=$('adminCameraPreview');if(preview){preview.pause?.();preview.srcObject=null;}
@@ -4287,14 +4325,13 @@ async function liveToggleScreenShare(){
   const capture=liveGetDisplayMedia();
   if(!window.isSecureContext||!capture){
     const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-    feedback('adminLiveRoomFeedback',ios
-      ?'Safari en iPhone/iPad no permite compartir la pantalla desde esta página web. Puedes seguir transmitiendo tu cámara; para compartir pantalla se necesita una app o navegador que ofrezca captura de pantalla.'
-      :'Este navegador del teléfono no ofrece compartir pantalla web. Prueba Chrome actualizado en Android y abre la página mediante HTTPS. Si getDisplayMedia no está disponible en el navegador, ninguna página web puede activar esa función por código.',true);
+    feedback('adminLiveRoomFeedback',ios?'Safari en iPhone/iPad no permite compartir la pantalla con audio desde esta página.':'Este navegador no ofrece captura de pantalla compatible. Prueba Chrome actualizado mediante HTTPS.',true);
     liveUpdateScreenShareAvailability();return;
   }
   try{
-    // La llamada se hace directamente desde el toque del botón para conservar el permiso del navegador.
-    const capturePromise=capture({video:{frameRate:{ideal:15,max:30}},audio:false});
+    // En Chrome de escritorio, seleccionar "Pestaña de Chrome" y marcar "Compartir audio de la pestaña".
+    // getDisplayMedia solo entrega audio si el navegador/plataforma lo admite y el usuario lo habilita.
+    const capturePromise=capture({video:{frameRate:{ideal:15,max:30}},audio:true,preferCurrentTab:true});
     liveScreenStream=await capturePromise;
     const screenTrack=liveScreenStream.getVideoTracks()[0];
     if(!screenTrack)throw new Error('El navegador no entregó una pista de pantalla.');
@@ -4302,19 +4339,26 @@ async function liveToggleScreenShare(){
       const sender=pc.getSenders().find(x=>x.track?.kind==='video');
       if(sender)await sender.replaceTrack(screenTrack);
     }
-    const stage=$('communityLiveVideo');if(stage){stage.srcObject=liveScreenStream;stage.muted=true;stage.play().catch(()=>{});}
+    let sharedAudio=false;
+    if(liveScreenStream.getAudioTracks().some(t=>t.readyState==='live')){
+      try{sharedAudio=await livePrepareScreenAudioMix();}
+      catch(audioErr){console.warn(audioErr);feedback('adminLiveRoomFeedback','La pantalla se comparte, pero no se pudo mezclar su audio. Vuelve a compartir y selecciona una pestaña con audio.',true);}
+    }
+    const stage=$('communityLiveVideo');if(stage){stage.srcObject=liveScreenStream;stage.muted=true;stage.playsInline=true;stage.play().catch(()=>{});}
     screenTrack.onended=async()=>{
       const cam=state.localStream?.getVideoTracks()[0];
       for(const pc of livePeers.values()){
         const sender=pc.getSenders().find(x=>x.track?.kind==='video');
         if(sender&&cam)try{await sender.replaceTrack(cam);}catch(e){console.warn('No se pudo restaurar la cámara:',e);}
       }
+      await liveRestoreScreenAudioMix();
       if(stage&&state.localStream){stage.srcObject=state.localStream;stage.play().catch(()=>{});}
       liveScreenStream=null;liveUpdateScreenShareAvailability();
     };
-    liveUpdateScreenShareAvailability();feedback('adminLiveRoomFeedback','Estás compartiendo la pantalla. Para terminar, usa el control del navegador o pulsa de nuevo el botón.');
+    liveUpdateScreenShareAvailability();
+    feedback('adminLiveRoomFeedback',sharedAudio?'Estás compartiendo pantalla y audio. Los espectadores escucharán el audio de la pestaña junto con tu micrófono.':'Pantalla compartida. No se recibió audio del sistema: vuelve a compartir y elige una pestaña de Chrome con la casilla «Compartir audio de la pestaña» activada.');
   }catch(err){
-    liveScreenStream?.getTracks().forEach(t=>t.stop());liveScreenStream=null;
+    liveScreenStream?.getTracks().forEach(t=>t.stop());liveScreenStream=null;await liveRestoreScreenAudioMix();
     feedback('adminLiveRoomFeedback','No se pudo compartir la pantalla: '+(err.message||'permiso denegado'),true);liveUpdateScreenShareAvailability();
   }
 }
